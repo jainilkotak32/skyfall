@@ -280,7 +280,7 @@ public struct OnboardingRootView: View {
     /// rasterized from assets/app_icon_mark.svg into the module resources.
     /// Falls back to the sparkles symbol if the resource is missing.
     private var appIconMark: Image {
-        if let url = Bundle.module.url(forResource: "app_icon_mark", withExtension: "png"),
+        if let url = Bundle.onboardingResources.url(forResource: "app_icon_mark", withExtension: "png"),
            let image = NSImage(contentsOf: url) {
             return Image(nsImage: image)
         }
@@ -398,14 +398,6 @@ public struct OnboardingRootView: View {
                         state.setIncludeVoice(true)
                         state.setVoiceEngine(.qwen3ASR)
                     }
-                }
-                voiceChoice(
-                    title: string("voice.apple.title"),
-                    detail: string("voice.apple.detail"),
-                    selected: state.includeVoice && state.voiceEngine == .appleSpeechAnalyzer
-                ) {
-                    state.setIncludeVoice(true)
-                    state.setVoiceEngine(.appleSpeechAnalyzer)
                 }
                 voiceChoice(
                     title: string("voice.skip.title"),

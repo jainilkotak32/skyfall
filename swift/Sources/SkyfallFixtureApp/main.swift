@@ -305,7 +305,10 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 }
 
-let app = NSApplication.shared
-let delegate = FixtureAppDelegate()
-app.delegate = delegate
-app.run()
+// Top-level code is on the main thread, which Swift 5 mode does not know.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = FixtureAppDelegate()
+    app.delegate = delegate
+    app.run()
+}

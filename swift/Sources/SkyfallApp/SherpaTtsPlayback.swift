@@ -1,7 +1,7 @@
 import AVFoundation
+import SkyfallCore
 import SkyfallSession
 import SkyfallVoice
-import Synchronization
 
 protocol ReplySynthesis: Actor {
     func generate(_ text: String, speakerId: Int32, speed: Float) async throws -> (samples: [Float], sampleRate: Int32)
@@ -34,14 +34,14 @@ private final class SpeakerOutput: ReplyAudioOutput {
 
         if player.engine == nil {
             audio.attach(player)
-            try audio.connectNode(player, to: audio.mainMixerNode, format: format)
+            audio.connect(player, to: audio.mainMixerNode, format: format)
             try audio.start()
         }
         guard audio.isRunning else { throw SkyfallVoiceError("Reply output stopped") }
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { @Sendable _ in
             Task { @MainActor in played() }
         }
-        if !player.isPlaying { try player.playAudio() }
+        if !player.isPlaying { player.play() }
     }
 
     func stop() {
@@ -55,9 +55,9 @@ private final class SpeakerOutput: ReplyAudioOutput {
 /// AVAudioEngine can deliver buffer callbacks as it stops. Invalidate their
 /// generation on the notification thread, before waiting for the main actor.
 private final class OutputGeneration: Sendable {
-    private let live = Atomic(true)
-    var valid: Bool { live.load(ordering: .acquiring) }
-    @discardableResult func invalidate() -> Bool { live.exchange(false, ordering: .acquiringAndReleasing) }
+    private let live = Mutex(true)
+    var valid: Bool { live.withLock { $0 } }
+    @discardableResult func invalidate() -> Bool { live.withLock { was in defer { was = false }; return was } }
 }
 
 /// Generate at most one sentence ahead. Only a contiguous prefix of actual
@@ -98,7 +98,9 @@ final class SherpaTtsPlayback: ReplyPlayback {
         self.sleep = sleep
     }
 
-    isolated deinit { stop() }
+    // `isolated deinit` needs Swift 6.2. The owner lives on the main actor,
+    // so that is where the last reference goes.
+    deinit { MainActor.assumeIsolated { stop() } }
 
     func play(_ text: String, settings: VoiceSettings, completion: @escaping (String?) -> Void) {
         stop()

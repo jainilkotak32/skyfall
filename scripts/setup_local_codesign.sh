@@ -18,10 +18,13 @@ trap 'rm -rf "$temporary_directory"' EXIT
 private_key="$temporary_directory/skyfall-local-codesign.key"
 certificate="$temporary_directory/skyfall-local-codesign.crt"
 identity_bundle="$temporary_directory/skyfall-local-codesign.p12"
-bundle_password="$(openssl rand -hex 24)"
+# The system's: a newer OpenSSL (Homebrew's) writes a bundle that macOS 14
+# refuses to import.
+openssl=/usr/bin/openssl
+bundle_password="$("$openssl" rand -hex 24)"
 
 echo "==> generating a local-only signing certificate"
-openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
+"$openssl" req -x509 -newkey rsa:3072 -nodes -days 3650 \
 	-subj "/CN=$identity_name" \
 	-addext "basicConstraints=critical,CA:TRUE" \
 	-addext "keyUsage=critical,digitalSignature,keyCertSign,cRLSign" \
@@ -29,7 +32,7 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
 	-keyout "$private_key" -out "$certificate"
 
 echo "==> importing identity into $keychain"
-openssl pkcs12 -export -in "$certificate" -inkey "$private_key" \
+"$openssl" pkcs12 -export -in "$certificate" -inkey "$private_key" \
 	-out "$identity_bundle" -passout "pass:$bundle_password" -name "$identity_name"
 security import "$identity_bundle" -k "$keychain" -f pkcs12 \
 	-P "$bundle_password" -T /usr/bin/codesign

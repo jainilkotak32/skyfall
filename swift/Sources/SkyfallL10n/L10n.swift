@@ -49,32 +49,36 @@ public struct L10n: Sendable, Equatable {
     }
 
     public static var resourceBundle: Bundle {
-        Bundle.module
+        Bundle.l10nResources
     }
 
     public func string(_ key: String, table: L10nTable, fallback: String? = nil) -> String {
         let sentinel = "__SKYFALL_MISSING_KEY__"
-        let localized = Bundle.module.localizedString(
-            forKey: key,
-            value: sentinel,
-            table: table.rawValue,
-            localizations: [language.localeLanguage]
-        )
+        let localized = Self.bundle(for: language).localizedString(forKey: key, value: sentinel, table: table.rawValue)
         if localized != sentinel {
             return localized
         }
         if language != .english {
-            let english = Bundle.module.localizedString(
-                forKey: key,
-                value: sentinel,
-                table: table.rawValue,
-                localizations: [UILanguage.english.localeLanguage]
-            )
+            let english = Self.bundle(for: .english).localizedString(forKey: key, value: sentinel, table: table.rawValue)
             if english != sentinel {
                 return english
             }
         }
         return fallback ?? key
+    }
+
+    /// The `<language>.lproj` inside the resources, as a bundle of its own:
+    /// `Bundle.localizedString(…localizations:)` needs a newer macOS.
+    /// SwiftPM may write the folder name in lower case.
+    private static func bundle(for language: UILanguage) -> Bundle {
+        let resources = Bundle.l10nResources
+        let name = resources.localizations.first {
+            $0.caseInsensitiveCompare(language.rawValue) == .orderedSame
+        }
+        guard let name, let path = resources.path(forResource: name, ofType: "lproj"),
+              let bundle = Bundle(path: path)
+        else { return resources }
+        return bundle
     }
 
     public func format(

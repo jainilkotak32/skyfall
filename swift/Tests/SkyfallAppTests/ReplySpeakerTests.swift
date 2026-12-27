@@ -1,7 +1,7 @@
+import SkyfallCore
 import AVFoundation
 import SkyfallL10n
 import SkyfallSession
-import Synchronization
 import Testing
 @testable import SkyfallApp
 
@@ -244,8 +244,8 @@ import Testing
             return ([0, 0.25, 0], 24_000)
         }
 
-        nonisolated let cancelled = Atomic(false)
-        nonisolated func cancelGeneration() { cancelled.store(true, ordering: .relaxed) }
+        nonisolated let cancelled = Mutex(false)
+        nonisolated func cancelGeneration() { cancelled.withLock { $0 = true } }
     }
 
     private final class Output: ReplyAudioOutput {
@@ -320,7 +320,7 @@ import Testing
         playback.stop()
         for played in output.callbacks { played() }
         #expect(output.stopped)
-        let wasCancelled = engine.cancelled.load(ordering: .relaxed)
+        let wasCancelled = engine.cancelled.withLock({ $0 })
         #expect(wasCancelled)
         #expect(await engine.generated == ["First.", "Second."])
     }
@@ -389,7 +389,7 @@ import Testing
         try await waitFor { system.text != nil }
         #expect(system.text == "First. Second. Third.")
         #expect(output.stopped && center.count == 0)
-        let cancelled = engine.cancelled.load(ordering: .relaxed)
+        let cancelled = engine.cancelled.withLock({ $0 })
         #expect(cancelled)
         #expect(changes == ["First. Second. Third."])
         system.completion?(nil)
@@ -419,7 +419,7 @@ import Testing
         center.interrupt(output)
         try await waitFor { !result.isEmpty }
         gate.continuation.finish()
-        let cancelled = engine.cancelled.load(ordering: .relaxed)
+        let cancelled = engine.cancelled.withLock({ $0 })
         #expect(cancelled)
         #expect(output.callbacks.isEmpty && center.count == 0)
         #expect(result == ["First. Second."])

@@ -102,7 +102,7 @@
 "prepare.skip.title" = "想直接开始？";
 "prepare.skip.detail" = "如果跳过这一步，模型会在首次使用时自动准备。";
 "prepare.starting" = "正在启动…";
-"prepare.loading" = "正在加载模型，首次运行时需要编译 Core AI 内核…";
+"prepare.loading" = "正在加载模型，首次运行时需要编译 GPU 着色器…";
 "prepare.warming" = "正在运行预热请求…";
 "prepare.failed" = "模型准备失败，%@";
 
@@ -110,7 +110,7 @@
 "permissions.detail" = "Skyfall 需要“辅助功能”和“录屏”权限才能读取屏幕内容。麦克风权限可选，你也可以打字输入指令。";
 "permissions.accessibility" = "辅助功能";
 "permissions.accessibility.split" = "在“覆盖系统和 App 保护”中点按“+”并选择 Skyfall。如果 macOS 询问要授予哪些权限，请选择“覆盖系统保护”。点按每一项旁边的“好”，再点按“允许”。仅允许访问部分 App 无法完成设置。";
-"permissions.accessibility.standard" = "在 macOS 的“设备控制和数据访问”中打开 Skyfall 开关。如果列表中没有 Skyfall，请点按“+”添加 Skyfall.app。如果已打开开关但仍未检测到权限，请点按“−”移除 Skyfall，再重新添加。";
+"permissions.accessibility.standard" = "在 macOS 的“辅助功能”中打开 Skyfall 开关。如果列表中没有 Skyfall，请点按“+”添加 Skyfall.app。如果已打开开关但仍未检测到权限，请点按“−”移除 Skyfall，再重新添加。";
 "permissions.screen" = "录屏";
 "permissions.screen.steps" = "在“录屏与系统录音”中打开 Skyfall 开关，然后重新打开 Skyfall。如果列表中没有 Skyfall，请点按“+”添加 Skyfall.app。";
 "permissions.microphone" = "麦克风";

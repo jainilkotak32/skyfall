@@ -54,7 +54,8 @@ import Testing
         ("naciśnij strzałkę w dół", "down"), ("naciśnij cmd+t", "cmd+t"), ("naciśnij 7", "7"),
     ])
     func keys(said: String, key: String) throws {
-        #expect(parseRequest(said) == .single(.press(try #require(KeyCombo(machine: key)))))
+        let combo = try #require(KeyCombo(machine: key))
+        #expect(parseRequest(said) == .single(.press(combo)))
     }
 
     @Test("Apps open and quit, whatever form the name takes", arguments: [
@@ -73,9 +74,9 @@ import Testing
         "otwórz Safari i wyszukaj koty", "otwórz Safari, a potem wyszukaj koty", "Otwórz Safari, wyszukaj koty",
     ])
     func goesOn(said: String) throws {
-        let plan = try #require(plan(said))
-        #expect(plan.steps.count == 1 && plan.continues)
-        #expect(plan.note == "continues: search for koty")
+        let planned = try #require(plan(said))
+        #expect(planned.steps.count == 1 && planned.continues)
+        #expect(planned.note == "continues: search for koty")
     }
 
     @Test("What names no app opens and quits none", arguments: [
@@ -126,7 +127,7 @@ import Testing
         }
         let said = try requests("bench/natural/manifest.json", "entries", "command")
             + requests("bench/everyday/cases.json", "cases", "text") + requests("bench/voice/manifest.json", "entries", "command")
-            + Language.spanish.commands.whole.keys + Language.spanish.commands.starts.map { $0.said + "Safari" }
+            + Array(Language.spanish.commands.whole.keys) + Language.spanish.commands.starts.map { $0.said + "Safari" }
         #expect(said.count >= 300)
         let polish = Language.polish.commands
         for text in said {

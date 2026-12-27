@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import SkyfallCore
 @testable import SkyfallSession
@@ -120,7 +119,8 @@ import Testing
         harness.session.resumeLiveRequest()
         try await harness.collector.waitUntil(timeout: 15) { $0.lastResponse() != nil }
         #expect(harness.collector.all.lastResponse() == .completed)
-        #expect(seen.withLock { $0 } == ["click New Note"])
+        let steps: [String] = seen.withLock { $0 }
+        #expect(steps == ["click New Note"])
         #expect(!harness.postedAnything())
     }
 

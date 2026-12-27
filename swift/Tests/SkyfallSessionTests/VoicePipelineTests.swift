@@ -37,7 +37,7 @@ private let onCI = ProcessInfo.processInfo.environment["CI"] != nil
 
     @Test(
         "Apple SpeechAnalyzer replay through the unified voice session returns a transcript",
-        .disabled(if: onCI, "CI runners do not have the speech assets")
+        .disabled("Apple speech recognition needs a newer macOS than this port targets")
     )
     func appleReplay() async throws {
         let driver = RealSession(

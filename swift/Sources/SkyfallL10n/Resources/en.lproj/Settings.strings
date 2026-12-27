@@ -54,7 +54,7 @@
 "models.downloads" = "Downloads";
 "models.finishing" = "Checking and installing…";
 "models.gb" = "%.1f GB";
-"models.gemma" = "Gemma 4 E2B Skyfall";
+"models.gemma" = "Gemma 4 E2B";
 "models.installed" = "Installed · %@";
 "models.kokoro" = "Kokoro v1.1-zh";
 "models.language" = "Language model";
@@ -88,7 +88,7 @@
 "models.tts" = "Spoken replies";
 "models.tts.detail" = "Optional Chinese and English voices for replies.";
 "models.voice" = "Voice model";
-"models.voice.detail" = "For the Parakeet speech engine. Apple SpeechAnalyzer needs no download.";
+"models.voice.detail" = "For the Parakeet speech engine.";
 "performance.detail" = "Measured from request start to proposed action. Recent median uses up to 10 requests this session.";
 "performance.empty" = "Response times will appear after Skyfall handles a request.";
 "performance.faster" = "Faster answers";
@@ -208,7 +208,7 @@
 "reply.get.label" = "Get Kokoro in Models";
 "reply.kokoro" = "Kokoro Neural (zh/en)";
 "reply.missing" = "Not installed";
-"reply.more" = "More voices: System Settings › Accessibility › Read & Speak.";
+"reply.more" = "More voices: System Settings › Accessibility › Spoken Content.";
 "reply.premium" = " (Premium)";
 "reply.preview" = "Preview";
 "reply.preview.chinese" = "Preview Chinese";

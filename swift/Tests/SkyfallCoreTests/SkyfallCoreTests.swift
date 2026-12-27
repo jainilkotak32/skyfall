@@ -56,10 +56,12 @@ struct ElementTests {
     @Test
     func treeFileRejectsMalformedLines() throws {
         let path = try writeFixture("AXButton|Search|680|286|141\n")
-        let error = try #require(throws: SkyfallError.self) {
+        do {
             _ = try parseTreeFile(path)
+            Issue.record("a malformed line was accepted")
+        } catch let error as SkyfallError {
+            #expect(error.description.contains("role|label|x|y|w|h"))
         }
-        #expect(error.description.contains("role|label|x|y|w|h"))
     }
 
     @Test
@@ -170,12 +172,18 @@ struct ModelPromptTests {
         #expect(abs(p3 - 1.0 / 3.0) < 1e-9)
     }
 
+    @Test("The walk up to the checkout ends at the root", arguments: ["/", "/usr/libexec/swift/pm", "/../.."])
+    func checkoutRootStops(path: String) {
+        #expect(checkoutRoot(above: URL(fileURLWithPath: path)) == nil)
+    }
+
     @Test
-    func groundMessageHasImageFirstThenText() {
-        let message = groundMessage(image: URL(fileURLWithPath: "/abs/screen.png"), target: "blue Search button")
-        #expect(
-            message == #"{"content":[{"path":"/abs/screen.png","type":"image"},{"text":"Point to the blue Search button.","type":"text"}],"role":"user"}"#
-        )
+    func groundPromptSpellsOutTheAnswer() throws {
+        let prompt = groundPrompt(target: "blue Search button")
+        #expect(prompt == #"Point to the blue Search button. Answer with JSON: [{"point": [y, x]}]"#)
+        // The form asked for is not itself taken for a point.
+        #expect(groundPoint(prompt) == nil)
+        #expect(try #require(groundPoint("```json\n[\n  {\"point\": [343, 521]}\n]\n```")) == (y: 343, x: 521))
     }
 
     @Test
@@ -185,17 +193,6 @@ struct ModelPromptTests {
         #expect(groundPoint("no digits here [9") == nil)
         #expect(groundPoint("trailing [12, ]") == nil)
         #expect(groundPoint("") == nil)
-    }
-
-    @Test
-    func textFromMessageHandlesBothContentShapes() throws {
-        #expect(
-            try textFromMessage(#"{"role": "model", "content": "hello"}"#) == "hello")
-        #expect(
-            try textFromMessage(
-                #"{"role": "model", "content": [{"type": "text", "text": "ab"}, {"type": "image"}, {"type": "text", "text": "cd"}]}"#
-            ) == "abcd")
-        #expect(try textFromMessage(#"{"role": "model"}"#) == "")
     }
 }
 
@@ -343,7 +340,7 @@ private func safariElements() throws -> [ModelElement] {
 
 private func ffiModel() throws -> FfiModel {
     try FfiModel(
-        model: repoRoot.appendingPathComponent(DEFAULT_LITERT_MODEL),
+        model: repoRoot.appendingPathComponent(DEFAULT_MODEL_PATH),
         libOverride: nil,
         dispatchOverride: nil
     )

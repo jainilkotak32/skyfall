@@ -1,10 +1,13 @@
-// swift-tools-version: 6.4
+// swift-tools-version: 6.0
 import PackageDescription
+
+// llama.cpp, built by scripts/build_llama.sh.
+let llama = "\(Context.packageDirectory)/../build/llama-install"
 
 let package = Package(
     name: "skyfall",
     defaultLocalization: "en",
-    platforms: [.macOS(.v27)],
+    platforms: [.macOS(.v14)],
     products: [
         .executable(name: "skyfall", targets: ["skyfall"]),
         .library(name: "SkyfallVoice", targets: ["SkyfallVoice"]),
@@ -18,12 +21,31 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
-        // Replaces the installed app: exact, so a new version is read first.
-        .package(url: "https://github.com/mxcl/AppUpdater", exact: "4.2.2"),
     ],
     targets: [
-        .target(name: "SkyfallLiteRT"),
-        .target(name: "SkyfallCore", dependencies: ["SkyfallLiteRT"]),
+        // The model runtime: llama.cpp on Metal, linked statically.
+        .systemLibrary(name: "CLlama"),
+        .target(
+            name: "SkyfallLlama",
+            dependencies: ["CLlama"],
+            linkerSettings: [
+                .unsafeFlags(["-L\(llama)/lib"]),
+                .linkedLibrary("mtmd"),
+                .linkedLibrary("llama"),
+                .linkedLibrary("ggml"),
+                .linkedLibrary("ggml-cpu"),
+                .linkedLibrary("ggml-metal"),
+                .linkedLibrary("ggml-blas"),
+                .linkedLibrary("ggml-base"),
+                .linkedLibrary("vendor-hash"),
+                .linkedLibrary("vendor-wuffs"),
+                .linkedLibrary("c++"),
+                .linkedFramework("Accelerate"),
+                .linkedFramework("Metal"),
+                .linkedFramework("MetalKit"),
+            ]
+        ),
+        .target(name: "SkyfallCore", dependencies: ["SkyfallLlama"]),
         // Pinned sherpa-onnx c-api.h (v2.0.4) as an imported C target: the
         // real structs for SkyfallVoice's dlopen'd function table.
         // Header-only; the dylib itself is loaded at runtime.
@@ -44,7 +66,7 @@ let package = Package(
         // Round 6 voice spike: measurement-only targets. The default
         // `swift build` of the existing targets is unaffected;
         // skyfall-voice-bench dlopen's sherpa-onnx at runtime like
-        // SkyfallLiteRT does.
+        // SkyfallLlama does.
         .target(name: "SkyfallVoice", dependencies: ["SkyfallCore", "CSherpaOnnx"]),
         .executableTarget(
             name: "skyfall-voice-bench",
@@ -71,14 +93,13 @@ let package = Package(
         // Round 7: the session layer and the agent app.
         .target(name: "SkyfallSession", dependencies: ["SkyfallCore", "SkyfallVoice"]),
         .executableTarget(name: "SkyfallApp", dependencies: [
-            "SkyfallSession", "SkyfallOnboarding", "SkyfallVoice", "SkyfallL10n",
-            .product(name: "AppUpdater", package: "AppUpdater"),
+            "SkyfallCore", "SkyfallSession", "SkyfallOnboarding", "SkyfallVoice", "SkyfallL10n",
         ]),
         // Round 12: the test fixture app for live control (buttons, text
         // field, list, delete needing confirmation, undo stack). Never driven
         // by the unit tests unless a gated real-input run explicitly targets it.
         .executableTarget(name: "SkyfallFixtureApp"),
-        .testTarget(name: "SkyfallCoreTests", dependencies: ["SkyfallCore", "SkyfallLiteRT"]),
+        .testTarget(name: "SkyfallCoreTests", dependencies: ["SkyfallCore", "SkyfallLlama"]),
         .testTarget(name: "SkyfallVoiceTests", dependencies: ["SkyfallVoice", "SherpaLayoutProbe"]),
         .testTarget(name: "SkyfallTaskBenchTests", dependencies: ["SkyfallTaskBench"]),
         .testTarget(name: "SkyfallSessionTests", dependencies: ["SkyfallSession"]),
@@ -87,5 +108,24 @@ let package = Package(
         name: "SkyfallOnboardingTests",
         dependencies: ["SkyfallOnboarding", "SkyfallL10n"]
     ),
-    ]
+    ],
+    // Upstream builds in Swift 6 mode with a 6.4 compiler. The 6.0 compiler
+    // here rejects as data races code that 6.4 accepts, so warn instead.
+    swiftLanguageModes: [.v5]
 )
+
+// What the code relies on from Swift 6 mode, which Swift 5 mode leaves off.
+let swift6Features = [
+    "BareSlashRegexLiterals", "DisableOutwardActorInference", "ForwardTrailingClosures",
+    "InferSendableFromCaptures", "IsolatedDefaultValues",
+]
+for target in package.targets where target.type != .system {
+    target.swiftSettings = (target.swiftSettings ?? []) + swift6Features.map { .enableUpcomingFeature($0) }
+}
+
+// XCTest comes with Xcode. With only the Command Line Tools these two targets
+// cannot build, and `swift test` runs the Swift Testing ones. scripts/swiftw.sh
+// says when; the manifest cannot look for itself.
+if Context.environment["SKYFALL_NO_XCTEST"] != nil {
+    package.targets.removeAll { ["SkyfallOnboardingTests", "SkyfallVoiceTests"].contains($0.name) }
+}

@@ -1393,7 +1393,7 @@ struct LocalModelBadgeView: View {
         .buttonStyle(.plain)
         .popover(isPresented: $showPopover, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(SkyfallCore.LITERT_MODEL_FILENAME)
+                Text(SkyfallCore.MODEL_FILENAME)
                     .font(.caption.monospaced())
                 Text(l10n.string("model.backend", table: .session))
                     .font(.caption)
@@ -1852,10 +1852,10 @@ private struct PanelSurface: View {
             shape.fill(PanelSurface.snapshotFill(colorScheme: colorScheme)).overlay { outline(shape) }
         } else {
             shape.fill((colorScheme == .dark ? Color.black : .white).opacity(Self.wash))
-                .background { Color.clear.glassEffect(.regular, in: shape) }
-                // The glass lights its own edge.
+                .background(.ultraThinMaterial, in: shape)
+                // Upstream draws Liquid Glass here, which needs a newer macOS.
                 .overlay { if Contrast.enabled { outline(shape) } }
-                // Nothing of the glass outside the shape: the panel would cut it off.
+                // Nothing outside the shape: the panel would cut it off.
                 .clipShape(shape)
         }
     }

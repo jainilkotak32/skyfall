@@ -1,7 +1,7 @@
 import ArgumentParser
 import Foundation
 import SkyfallCore
-import SkyfallLiteRT
+import SkyfallLlama
 import SkyfallTaskBench
 
 // ---------------------------------------------------------------------------
@@ -154,12 +154,6 @@ struct Act: ParsableCommand {
     @Option(name: .long, help: "Score only the N elements sharing the most words with the task.")
     var shortlist: Int?
 
-    @Option(name: .long, help: "Path to liblitert-lm.dylib (FFI backend).")
-    var litertLib: String?
-
-    @Option(name: .long, help: "Directory of the Core AI dispatch library (FFI backend).")
-    var dispatchDir: String?
-
     @Option(name: .long, help: "Model file.")
     var model: String?
 
@@ -182,8 +176,8 @@ struct Act: ParsableCommand {
             noVision: noVision,
             json: json,
             shortlist: shortlist,
-            litertLib: litertLib.map { resolveRelative($0) ?? URL(fileURLWithPath: $0) },
-            dispatchDir: dispatchDir.map { resolveRelative($0) ?? URL(fileURLWithPath: $0) },
+            litertLib: nil,
+            dispatchDir: nil,
             model: model.map { resolveRelative($0) ?? URL(fileURLWithPath: $0) },
             front: front,
             noSafetyCheck: noSafetyCheck,

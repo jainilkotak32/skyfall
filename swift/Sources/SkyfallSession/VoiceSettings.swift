@@ -21,6 +21,9 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
     /// Apple's on-device SpeechAnalyzer + DictationTranscriber.
     case appleSpeechAnalyzer
 
+    /// The engines this build can run: Apple's needs a newer macOS.
+    public static let available: [VoiceEngineKind] = [.parakeet, .qwen3ASR]
+
     public var displayName: String {
         switch self {
         case .parakeet: return "Parakeet TDT 0.6B int8"

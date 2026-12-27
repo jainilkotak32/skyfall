@@ -17,7 +17,7 @@ import Foundation
 // VAD thread pool allocated ~100 GB. SherpaStructTests pins every struct's
 // size/stride and field offsets against offsetof in SherpaLayoutProbe.
 //
-// dlopen is resolved like SkyfallLiteRT does for liblitert-lm: env override,
+// dlopen is resolved like SkyfallLlama does for liblitert-lm: env override,
 // else the copy under models/voice/. The dylib loads libonnxruntime.dylib
 // through @rpath, so the bench runs with DYLD_LIBRARY_PATH pointing at the
 // same directory.

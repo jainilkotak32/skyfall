@@ -89,10 +89,17 @@ import Testing
         #expect(index.resolveHeard(said) == .none)
     }
 
-    @Test("macOS names its apps in Korean", arguments: [
-        ("메모 열어줘", "open Notes"), ("계산기 켜줘", "open Calculator"), ("활성 상태 보기 열어줘", "open Activity Monitor"), ("설정 열어줘", "open System Settings"),
-        ("아이폰 미러링 열어줘", "open iPhone Mirroring"),
-    ])
+    static let koreanNames: [(String, String)] = {
+        var names = [
+            ("메모 열어줘", "open Notes"), ("계산기 켜줘", "open Calculator"), ("활성 상태 보기 열어줘", "open Activity Monitor"),
+            ("설정 열어줘", "open System Settings"),
+        ]
+        // iPhone Mirroring came with macOS 15.
+        if #available(macOS 15, *) { names.append(("아이폰 미러링 열어줘", "open iPhone Mirroring")) }
+        return names
+    }()
+
+    @Test("macOS names its apps in Korean", arguments: koreanNames)
     func macApps(task: String, step: String) {
         #expect(steps(task) == [step])
     }
@@ -265,10 +272,16 @@ import Testing
         #expect(index.resolveSaid(said) == .none)
     }
 
-    @Test("macOS names its apps in French", arguments: [
-        ("open calculatrice", "Calculator"), ("open réglages système", "System Settings"), ("open rappels", "Reminders"),
-        ("open calendrier", "Calendar"),
-    ])
+    /// What macOS calls its apps: before macOS 15 the calculator is "Calculette".
+    static let frenchNames: [(String, String)] = {
+        var names = [
+            ("open réglages système", "System Settings"), ("open rappels", "Reminders"), ("open calendrier", "Calendar"),
+        ]
+        if #available(macOS 15, *) { names.append(("open calculatrice", "Calculator")) }
+        return names
+    }()
+
+    @Test("macOS names its apps in French", arguments: frenchNames)
     func macApps(task: String, app: String) {
         let args = ActArgs(
             task: task, treeFile: nil, image: nil, threshold: 0.9, noVision: true, shortlist: nil,

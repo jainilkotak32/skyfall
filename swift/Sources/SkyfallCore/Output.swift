@@ -1,14 +1,16 @@
 import Foundation
-import SkyfallLiteRT
+import SkyfallLlama
 
 // ---------------------------------------------------------------------------
 // skyfall ax-dump / skyfall act
 // ---------------------------------------------------------------------------
 
-/// Resolve the model path relative to the repo root.
+/// The given model, else the repository's `models/`, else the app's own.
 public func resolvedPaths(model: URL? = nil) -> URL {
     if let model { return model }
-    return repoRoot().appendingPathComponent(DEFAULT_LITERT_MODEL)
+    let repository = repoRoot().appendingPathComponent(DEFAULT_MODEL_PATH)
+    if FileManager.default.fileExists(atPath: repository.path) { return repository }
+    return modelRoot().appendingPathComponent(MODEL_FILENAME)
 }
 
 public func loadTasks(task: String?, tasksFile: URL?) throws -> [String] {

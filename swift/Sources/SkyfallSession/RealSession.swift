@@ -1599,7 +1599,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         var args = ActArgs(
             task: task, treeFile: treeFileOverride, image: visionImageOverride,
             threshold: threshold, noVision: noVision, shortlist: nil,
-            model: modelsRoot.appendingPathComponent(SkyfallCore.LITERT_MODEL_FILENAME),
+            model: modelsRoot.appendingPathComponent(SkyfallCore.MODEL_FILENAME),
             litertLib: nil, dispatchDir: nil, front: nil, noSafetyCheck: false,
             visionCache: visionCache, followUp: followUp,
             lastScroll: withLock { lastScrollMemory }
@@ -2459,7 +2459,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             }
             guard let image else { return }
             // A stale capture must not overwrite a newer chip.
-            guard let current = withLock({ currentTarget }), current.pid == pid else { return }
+            guard let current = withLock({ self.currentTarget }), current.pid == pid else { return }
             var updated = current
             updated.windowThumbnail = image
             send(.target(updated))
@@ -3084,12 +3084,12 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// After the step: put the pointer back where the person left it, unless
     /// they moved it meanwhile.
     private func returnMouse(_ active: ActiveRequest) async {
-        let home = active.withLock {
+        let home = active.withLock { state -> CGPoint? in
             defer {
-                $0.usesMouse = false
-                $0.mouseHome = nil
+                state.usesMouse = false
+                state.mouseHome = nil
             }
-            return $0.usesMouse ? $0.mouseHome : nil
+            return state.usesMouse ? state.mouseHome : nil
         }
         guard let home else { return }
         let input = liveInput()
@@ -4621,7 +4621,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         guard started else { return }
         Task.detached(priority: .userInitiated) { [weak self] in
             let loaded = try? spawnModel(
-                model: root.appendingPathComponent(SkyfallCore.LITERT_MODEL_FILENAME),
+                model: root.appendingPathComponent(SkyfallCore.MODEL_FILENAME),
                 litertLib: nil, dispatchDir: nil
             )
             guard let self else { return }

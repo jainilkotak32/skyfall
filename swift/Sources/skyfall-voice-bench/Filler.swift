@@ -105,25 +105,27 @@ struct FillerFileResult: Sendable {
     }
 
     var jsonValue: JSONValue {
-        .object([
-            ("id", .string(id)),
-            ("command", .string(command)),
-            ("noise", .string(noise)),
-            ("expected_requests", .array(expected.map { .string($0) })),
-            ("actual_requests", .array(actual.map { .string($0) })),
-            ("match", .bool(matches)),
-            ("final_text", record?.finalText?.jsonValue ?? .null),
-            ("request_text", record?.requestText.map { JSONValue.string($0) } ?? .null),
-            ("decision_stage", record?.decisionStage.map { JSONValue.string($0) } ?? .null),
-            ("first_action", firstAction.map { $0.jsonValue } ?? .null),
-            (
+        { () -> JSONValue in
+            var fields: [(String, JSONValue)] = []
+            fields.append(("id", .string(id)))
+            fields.append(("command", .string(command)))
+            fields.append(("noise", .string(noise)))
+            fields.append(("expected_requests", .array(expected.map { .string($0) })))
+            fields.append(("actual_requests", .array(actual.map { .string($0) })))
+            fields.append(("match", .bool(matches)))
+            fields.append(("final_text", record?.finalText?.jsonValue ?? .null))
+            fields.append(("request_text", record?.requestText.map { JSONValue.string($0) } ?? .null))
+            fields.append(("decision_stage", record?.decisionStage.map { JSONValue.string($0) } ?? .null))
+            fields.append(("first_action", firstAction.map { $0.jsonValue } ?? .null))
+            fields.append((
                 "acceptable_first_actions",
                 acceptable.map { actions in .array(actions.map { $0.jsonValue }) } ?? .null
-            ),
-            ("decision_correct", decisionCorrect.map { JSONValue.bool($0) } ?? .null),
-            ("speech_end_to_preview_ms", speechEndToPreviewMs.map { .number($0) } ?? .null),
-            ("timed_out", .bool(timedOut)),
-        ])
+            ))
+            fields.append(("decision_correct", decisionCorrect.map { JSONValue.bool($0) } ?? .null))
+            fields.append(("speech_end_to_preview_ms", speechEndToPreviewMs.map { .number($0) } ?? .null))
+            fields.append(("timed_out", .bool(timedOut)))
+            return .object(fields)
+        }()
     }
 }
 
@@ -256,7 +258,7 @@ struct Filler: AsyncParsableCommand {
         let session = SkyfallSession(driver: driver)
         _ = try await driver.prepareVoice()
         let model = try spawnModel(
-            model: modelsRoot.appendingPathComponent(SkyfallCore.LITERT_MODEL_FILENAME),
+            model: modelsRoot.appendingPathComponent(SkyfallCore.MODEL_FILENAME),
             litertLib: nil, dispatchDir: nil
         )
         driver.modelOverride = model

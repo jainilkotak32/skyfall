@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
+import SkyfallCore
 import SkyfallOnboarding
-import Synchronization
 import XCTest
 
 // ---------------------------------------------------------------------------

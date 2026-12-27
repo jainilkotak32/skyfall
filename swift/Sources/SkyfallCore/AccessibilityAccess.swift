@@ -13,7 +13,7 @@ public enum AccessibilityAccess {
 
     /// The pane that grants access to every app, as this macOS names it.
     public static var paneName: String {
-        isSplit ? "System & App Protection Override" : "Device Control and Data Access"
+        isSplit ? "System & App Protection Override" : "Accessibility"
     }
 
     /// Whether Skyfall may read and control every app.

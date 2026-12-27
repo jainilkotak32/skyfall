@@ -102,7 +102,7 @@ import Testing
     func plansTheNextStep() throws {
         let root = SkyfallCore.repoRoot()
         let model = try FfiModel(
-            model: root.appendingPathComponent(DEFAULT_LITERT_MODEL), libOverride: nil, dispatchOverride: nil
+            model: root.appendingPathComponent(DEFAULT_MODEL_PATH), libOverride: nil, dispatchOverride: nil
         )
         _ = try model.ensureReady()
         func score(_ name: String, _ cases: [Case]) throws -> Double {

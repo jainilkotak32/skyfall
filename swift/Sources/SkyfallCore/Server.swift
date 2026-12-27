@@ -1,5 +1,5 @@
 import Foundation
-import SkyfallLiteRT
+import SkyfallLlama
 
 // ---------------------------------------------------------------------------
 // Doctor / plan: the local LiteRT-LM server path

@@ -54,7 +54,7 @@
 "models.downloads" = "下载";
 "models.finishing" = "正在检查并安装…";
 "models.gb" = "%.1f GB";
-"models.gemma" = "Gemma 4 E2B Skyfall";
+"models.gemma" = "Gemma 4 E2B";
 "models.installed" = "已安装 · %@";
 "models.kokoro" = "Kokoro v1.1-zh";
 "models.language" = "语言模型";
@@ -88,7 +88,7 @@
 "models.tts" = "朗读回复";
 "models.tts.detail" = "可选的中文和英文回复声音。";
 "models.voice" = "语音模型";
-"models.voice.detail" = "供 Parakeet 语音识别引擎使用。Apple SpeechAnalyzer 无需下载模型。";
+"models.voice.detail" = "供 Parakeet 语音识别引擎使用。";
 "performance.detail" = "从请求开始计时，直到提出操作建议。中位数按本次会话中最近的请求计算，最多取 10 次。";
 "performance.empty" = "Skyfall 处理请求后，响应时间会显示在这里。";
 "performance.faster" = "更快回答";
@@ -208,7 +208,7 @@
 "reply.get.label" = "前往“模型”下载 Kokoro";
 "reply.kokoro" = "Kokoro 神经网络语音（中英文）";
 "reply.missing" = "未安装";
-"reply.more" = "前往“系统设置”›“辅助功能”›“阅读与朗读”获取更多声音。";
+"reply.more" = "前往“系统设置”›“辅助功能”›“朗读内容”获取更多声音。";
 "reply.premium" = "（优质版）";
 "reply.preview" = "预览";
 "reply.preview.chinese" = "预览中文";

@@ -117,7 +117,7 @@ final class ModelsLockTests: XCTestCase {
             .deletingLastPathComponent() // repo root
         let lock = try ModelsLock.load(url: repoRoot.appendingPathComponent("config/models.lock"))
         // The app loads this one name: what onboarding downloads has to match.
-        XCTAssertEqual(lock.model.map(\.dest), [SkyfallCore.LITERT_MODEL_FILENAME])
+        XCTAssertEqual(lock.model.map(\.dest), [SkyfallCore.MODEL_FILENAME, SkyfallCore.PROJECTOR_FILENAME])
         XCTAssertEqual(lock.qwen3ASR.map(\.id), ["qwen3-asr-0.6b-int8"])
         XCTAssertEqual(
             lock.qwen3ASRStack.map(\.id),

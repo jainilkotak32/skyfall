@@ -1,13 +1,12 @@
 //! The `Model` boundary: one protocol, one backend.
 //!
-//! [`FfiModel`] loads `liblitert-lm.dylib` in-process on a dedicated
-//! inference thread. The prompt templates, id alphabet, softmax and
+//! [`FfiModel`] runs llama.cpp in-process on a dedicated inference thread. The prompt templates, id alphabet, softmax and
 //! ground-message shape live here, shared by every cascade stage that
 //! reaches the model.
 
 import CryptoKit
 import Foundation
-import SkyfallLiteRT
+import SkyfallLlama
 
 /// Milliseconds since `started` on the monotonic clock.
 private func elapsedMs(_ started: DispatchTime) -> Double {
@@ -18,11 +17,6 @@ private func elapsedMs(_ started: DispatchTime) -> Double {
 public let GROUND_MAX_OUTPUT_TOKENS: Int32 = 40
 /// Answer conversations (vision question answering) cap here.
 public let ANSWER_MAX_OUTPUT_TOKENS: Int32 = 256
-
-let DEFAULT_LIB_RELPATH = ".venv-litert/lib/python3.13/site-packages/litert_lm/liblitert-lm.dylib"
-let DEFAULT_DISPATCH_RELPATH = ".venv-litert/lib/python3.13/site-packages/ai_edge_litert_sdk_apple_coreai/vendors/apple_coreai/dispatch"
-/// File name of the Apple Core AI dispatch library inside the dispatch dir.
-public let DISPATCH_DYLIB_NAME = "libLiteRtDispatch_AppleCoreAI.dylib"
 
 // ---------------------------------------------------------------------------
 // Model protocol
@@ -289,52 +283,13 @@ public func softmaxBest(_ scores: [Double]) -> (best: Int, p: Double) {
     return (best, bestP)
 }
 
-/// The ground conversation message: image first, then the pointing prompt.
-/// `json!`-style `BTreeMap` serialization: keys sorted at every level.
-public func groundMessage(image: URL, target: String) -> String {
-    JSON.stringify(.object([
-        ("content", .array([
-            .object([
-                ("path", .string(image.path)),
-                ("type", .string("image")),
-            ]),
-            .object([
-                ("text", .string("Point to the \(target).")),
-                ("type", .string("text")),
-            ]),
-        ])),
-        ("role", .string("user")),
-    ]), sortedKeys: true)
+/// The pointing prompt, asked about a screenshot. The answer's form is spelled
+/// out: Gemma 4 E2B as published often answers a bare "Point to the …" in
+/// prose.
+public func groundPrompt(target: String) -> String {
+    "Point to the \(target). Answer with JSON: [{\"point\": [y, x]}]"
 }
 
-/// The answer conversation message: image first, then the question.
-public func answerMessage(image: URL, question: String) -> String {
-    JSON.stringify(.object([
-        ("content", .array([
-            .object([
-                ("path", .string(image.path)),
-                ("type", .string("image")),
-            ]),
-            .object([
-                ("text", .string(question)),
-                ("type", .string("text")),
-            ]),
-        ])),
-        ("role", .string("user")),
-    ]), sortedKeys: true)
-}
-/// A text-only conversation message, same JSON shape as `answerMessage`.
-public func textMessage(_ text: String) -> String {
-    JSON.stringify(.object([
-        ("content", .array([
-            .object([
-                ("text", .string(text)),
-                ("type", .string("text")),
-            ]),
-        ])),
-        ("role", .string("user")),
-    ]), sortedKeys: true)
-}
 /// First `[digits , digits` match, y then x.
 public func groundPoint(_ raw: String) -> (y: Int64, x: Int64)? {
     let bytes = Array(raw.utf8)
@@ -377,27 +332,6 @@ public func groundPoint(_ raw: String) -> (y: Int64, x: Int64)? {
     return nil
 }
 
-/// The text of one streamed message chunk: `content` is either a plain
-/// string or a list of content parts (mirrors `llm::text_from_message`).
-public func textFromMessage(_ message: String) throws -> String {
-    let value = try JSON.parse(message)
-    guard let content = value.get("content") else { return "" }
-    switch content {
-    case .string(let text):
-        return text
-    case .array(let parts):
-        var text = ""
-        for part in parts {
-            if part.get("type")?.stringValue == "text" {
-                text += part.get("text")?.stringValue ?? ""
-            }
-        }
-        return text
-    default:
-        throw SkyfallError("stream chunk was not a JSON message")
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Repository root and spawn
 // ---------------------------------------------------------------------------
@@ -405,28 +339,32 @@ public func textFromMessage(_ message: String) throws -> String {
 /// Repository root: the nearest ancestor of the executable (then of the
 /// working directory, so test bundles outside the repo still resolve it)
 /// containing the bench case file and the Swift manifest — a marker pair no
-/// generated directory reproduces. `URL.deletingLastPathComponent()` never returns nil at
-/// the filesystem root, so the walk stops when the path stops shrinking.
+/// generated directory reproduces.
 public func repoRoot() -> URL {
-    func walkUp(from start: URL?) -> URL? {
-        var dir = start
-        while let current = dir {
-            if FileManager.default.fileExists(atPath: current.appendingPathComponent("bench/everyday/cases.json").path),
-                FileManager.default.fileExists(atPath: current.appendingPathComponent("swift/Package.swift").path)
-            {
-                return current
-            }
-            let parent = current.deletingLastPathComponent()
-            dir = parent.path == current.path ? nil : parent
-        }
-        return nil
-    }
     let exeDir = CommandLine.arguments.first.map {
         URL(fileURLWithPath: $0).resolvingSymlinksInPath().deletingLastPathComponent()
     }
-    if let root = walkUp(from: exeDir) { return root }
+    if let root = checkoutRoot(above: exeDir) { return root }
     let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    return walkUp(from: cwd) ?? cwd
+    return checkoutRoot(above: cwd) ?? cwd
+}
+
+/// `start` or its nearest ancestor that is a checkout; nil when none is.
+///
+/// Walks the path as a string and stops at "/". `URL.deletingLastPathComponent()`
+/// of the root is "/.." on macOS 14, then "/../..", for ever.
+func checkoutRoot(above start: URL?) -> URL? {
+    var path = start?.standardizedFileURL.path
+    while let current = path, !current.isEmpty {
+        let dir = URL(fileURLWithPath: current, isDirectory: true)
+        if FileManager.default.fileExists(atPath: dir.appendingPathComponent("bench/everyday/cases.json").path),
+            FileManager.default.fileExists(atPath: dir.appendingPathComponent("swift/Package.swift").path)
+        {
+            return dir
+        }
+        path = current == "/" ? nil : (current as NSString).deletingLastPathComponent
+    }
+    return nil
 }
 
 /// Where the app keeps its models: `~/Library/Application Support/Skyfall/models`
@@ -442,12 +380,25 @@ public func modelRoot() -> URL {
     return support.appendingPathComponent("Skyfall/models", isDirectory: true)
 }
 
-/// The file name of the model (Gemma 4 E2B fine-tuned for Skyfall) inside the model root.
-public let LITERT_MODEL_FILENAME = "gemma-4-E2B-skyfall_coreai_4k.litertlm"
-public let DEFAULT_LITERT_MODEL = "models/\(LITERT_MODEL_FILENAME)"
+/// The language model inside the model root: Google's quantization-aware
+/// Gemma 4 E2B. Upstream's fine-tune is published for Core AI only.
+public let MODEL_FILENAME = "gemma-4-E2B_q4_0-it.gguf"
+/// Its vision encoder, next to it.
+public let PROJECTOR_FILENAME = "mmproj-gemma-4-E2B-it-Q8_0.gguf"
+public let DEFAULT_MODEL_PATH = "models/\(MODEL_FILENAME)"
 
-/// Spawn the in-process FFI backend. `litertLib`/`dispatchDir` override the
-/// dylib and dispatch library locations.
+/// The vision projector that goes with `model`: `SKYFALL_PROJECTOR`, else the
+/// file next to it. Nil when there is none, which leaves the model text-only.
+public func projectorPath(for model: URL) -> URL? {
+    if let value = ProcessInfo.processInfo.environment["SKYFALL_PROJECTOR"], !value.isEmpty {
+        return URL(fileURLWithPath: value)
+    }
+    let path = model.deletingLastPathComponent().appendingPathComponent(PROJECTOR_FILENAME)
+    return FileManager.default.fileExists(atPath: path.path) ? path : nil
+}
+
+/// Spawn the in-process backend. `litertLib`/`dispatchDir` are upstream's
+/// Core AI runtime locations; llama.cpp is linked in, so they are unused.
 public func spawnModel(model: URL, litertLib: URL?, dispatchDir: URL?) throws -> any Model {
     try FfiModel(model: model, libOverride: litertLib, dispatchOverride: dispatchDir)
 }
@@ -458,8 +409,6 @@ public func spawnModel(model: URL, litertLib: URL?, dispatchDir: URL?) throws ->
 
 public enum ModelRequest {
     case load
-    /// Free the engine; the next `load` uses this setting.
-    case unload(speculativeDecoding: Bool)
     case prepare([ModelElement])
     case prepareShuffled([ModelElement])
     case decide([ModelElement], task: String, shortlist: Int?)
@@ -479,7 +428,6 @@ public enum ModelRequest {
 
 public enum ModelResponse {
     case loaded(loadMs: Double)
-    case unloaded
     case prepared(prefillMs: Double)
     case decided(ModelDecision)
     case grounded(GroundPoint)
@@ -595,9 +543,7 @@ private extension Interrupt {
 /// The inference thread's inputs, resolved once on the main thread.
 private struct InferencePaths {
     var model: URL
-    var libPath: URL
-    var dispatchDir: URL
-    var speculativeDecoding: Bool
+    var projector: URL?
 }
 
 private func inferenceLoop(paths: InferencePaths, requests: Mailbox<ModelRequest>, responses: Mailbox<ModelResponse>, done: DispatchSemaphore) {
@@ -618,12 +564,8 @@ private func inferenceLoop(paths: InferencePaths, requests: Mailbox<ModelRequest
     // `.prepareRouter` and `.route` calls keep using single-letter targets
     // without evicting and double-prefilling `routerBase` on every request.
     var routerUseLetters = !routeTargetsValid(routerTargets(useLetters: false))
-    var speculativeDecoding = paths.speculativeDecoding
 
-    // Tear down in dependency order: the sessions delete against a live
-    // environment. A session's last reference can outlive the loop (a
-    // release landing on this thread after teardown), so the delete is
-    // done up front and is idempotent; the engine goes last.
+    // Sessions keep the engine alive, so it is freed once they are gone.
     func dropEngine() {
         base?.delete()
         shuffledBase?.delete()
@@ -646,12 +588,7 @@ private func inferenceLoop(paths: InferencePaths, requests: Mailbox<ModelRequest
             if engine == nil {
                 let started = DispatchTime.now()
                 do {
-                    let loaded = try Engine(
-                        model: paths.model.path,
-                        dispatchDir: paths.dispatchDir.path,
-                        libPath: paths.libPath.path,
-                        speculativeDecoding: speculativeDecoding
-                    )
+                    let loaded = try Engine(model: paths.model.path, projector: paths.projector?.path)
                     let loadMs = elapsedMs(started)
                     engine = loaded
                     try? responses.send(.loaded(loadMs: loadMs))
@@ -659,10 +596,6 @@ private func inferenceLoop(paths: InferencePaths, requests: Mailbox<ModelRequest
                     try? responses.send(.failed("\(error)"))
                 }
             }
-        case .unload(let next):
-            dropEngine()
-            speculativeDecoding = next
-            try? responses.send(.unloaded)
         case .prepare(let elements):
             do {
                 guard let engine else { throw SkyfallError("engine not loaded") }
@@ -799,9 +732,10 @@ private func preparePrefix(
         return 0.0
     }
     let started = DispatchTime.now()
-    let session = try engine.createSession(
-        SessionConfig(applyPromptTemplate: false, maxOutputTokens: 1, topK: 1, temperature: 0.0)
-    )
+    // The old prefix's cells go first: kept after a failure, they could stop
+    // every later one of the same size from fitting.
+    (base, baseKey) = (nil, nil)
+    let session = try engine.createSession()
     try session.prefill(prefixText(lines))
     base = session
     baseKey = key
@@ -891,9 +825,8 @@ private func prepareRouterBase(engine: Engine, base: inout Session?, baseKey: in
         return 0.0
     }
     let started = DispatchTime.now()
-    let session = try engine.createSession(
-        SessionConfig(applyPromptTemplate: false, maxOutputTokens: 1, topK: 1, temperature: 0.0)
-    )
+    (base, baseKey) = (nil, nil)
+    let session = try engine.createSession()
     try session.prefill(prefix)
     base = session
     baseKey = key
@@ -958,9 +891,8 @@ private func judgeOn(
 ) throws -> [Double] {
     let prefix = "<|turn>system\n\(instructions)<turn|>\n<|turn>user\n"
     if base == nil || baseKey != prefix {
-        let session = try engine.createSession(
-            SessionConfig(applyPromptTemplate: false, maxOutputTokens: 1, topK: 1, temperature: 0.0)
-        )
+        (base, baseKey) = (nil, nil)
+        let session = try engine.createSession()
         try session.prefill(prefix)
         base = session
         baseKey = prefix
@@ -1027,49 +959,37 @@ struct StreamingTrimBuffer {
 
 /// One conversation turn: the trimmed reply and the time to its first text.
 private func converse(
-    engine: Engine, message: String, maxTokens: Int32, progress: ReplyProgress? = nil
+    engine: Engine, text: String, image: URL? = nil, maxTokens: Int32, progress: ReplyProgress? = nil
 ) throws -> AnswerResult {
-    let conversation = try engine.createConversation(maxOutputTokens: maxTokens)
     let started = DispatchTime.now()
     var firstTokenMs: Double?
     var buffer = StreamingTrimBuffer()
-    var failure: Error?
-    try conversation.sendStream(message: message, context: "{}", maxOutputTokens: maxTokens) { chunk in
-        guard failure == nil else { return }
-        let piece: String
-        do {
-            piece = try textFromMessage(chunk)
-        } catch {
-            failure = error
-            return
-        }
+    try engine.reply(
+        to: text, image: image?.resolvingSymlinksInPath().path, maxTokens: Int(maxTokens)
+    ) { piece in
         guard let text = buffer.append(piece) else { return }
         if firstTokenMs == nil { firstTokenMs = elapsedMs(started) }
         progress?(text)
     }
-    if let failure { throw failure }
     return AnswerResult(text: buffer.text, firstTokenMs: firstTokenMs ?? 0, totalMs: elapsedMs(started))
 }
 
 /// One free-form generation: greedy, capped at `maxTokens`.
 private func generateOn(engine: Engine, prompt: String, maxTokens: Int, progress: ReplyProgress?) throws -> String {
-    try converse(
-        engine: engine, message: textMessage(prompt), maxTokens: Int32(maxTokens), progress: progress
-    ).text
+    try converse(engine: engine, text: prompt, maxTokens: Int32(maxTokens), progress: progress).text
 }
 
 /// One vision-answer conversation: the question plus the screenshot.
 private func answerOn(engine: Engine, image: URL, question: String, progress: ReplyProgress?) throws -> AnswerResult {
     try converse(
-        engine: engine, message: answerMessage(image: image.resolvingSymlinksInPath(), question: question),
-        maxTokens: ANSWER_MAX_OUTPUT_TOKENS, progress: progress
+        engine: engine, text: question, image: image, maxTokens: ANSWER_MAX_OUTPUT_TOKENS, progress: progress
     )
 }
 
 /// One vision-grounding conversation: thinking off, greedy, 40-token cap.
 private func groundOn(engine: Engine, image: URL, target: String) throws -> GroundPoint {
     let raw = try converse(
-        engine: engine, message: groundMessage(image: image.resolvingSymlinksInPath(), target: target),
+        engine: engine, text: groundPrompt(target: target), image: image,
         maxTokens: GROUND_MAX_OUTPUT_TOKENS
     ).text
     guard let (y, x) = groundPoint(raw) else {
@@ -1078,7 +998,7 @@ private func groundOn(engine: Engine, image: URL, target: String) throws -> Grou
     return GroundPoint(y: y, x: x, raw: raw)
 }
 
-/// In-process LiteRT-LM engine behind a dedicated inference thread.
+/// In-process llama.cpp engine behind a dedicated inference thread.
 public final class FfiModel: Model {
     private let requests: Mailbox<ModelRequest>
     private let responses: Mailbox<ModelResponse>
@@ -1091,7 +1011,6 @@ public final class FfiModel: Model {
     private var callCountValue: Int = 0
     private var loaded = false
     private var loadMsValue: Double = 0.0
-    private var speculativeDecoding: Bool
 
     public var name: String { "ffi" }
     public var loadMs: Double { loadMsValue }
@@ -1114,15 +1033,11 @@ public final class FfiModel: Model {
         callCountValue += 1
     }
 
-    public init(
-        model: URL, libOverride: URL?, dispatchOverride: URL?,
-        speculativeDecoding: Bool = ModelSettings().fasterAnswers
-    ) throws {
+    /// `libOverride`/`dispatchOverride` are unused; see `spawnModel`.
+    public init(model: URL, libOverride: URL?, dispatchOverride: URL?) throws {
         guard FileManager.default.fileExists(atPath: model.path) else {
             throw SkyfallError("model not found: \(model.path) (pass --model)")
         }
-        let libPath = try resolveLibPath(override: libOverride)
-        let dispatchDir = try resolveDispatchDir(override: dispatchOverride)
 
         let requests = Mailbox<ModelRequest>()
         let responses = Mailbox<ModelResponse>()
@@ -1130,15 +1045,12 @@ public final class FfiModel: Model {
         self.requests = requests
         self.responses = responses
         self.done = done
-        self.speculativeDecoding = speculativeDecoding
 
-        let paths = InferencePaths(
-            model: model, libPath: libPath, dispatchDir: dispatchDir, speculativeDecoding: speculativeDecoding
-        )
+        let paths = InferencePaths(model: model, projector: projectorPath(for: model))
         thread = Thread {
             inferenceLoop(paths: paths, requests: requests, responses: responses, done: done)
         }
-        thread.name = "skyfall-ffi"
+        thread.name = "skyfall-llama"
         registerInterrupt()
         interrupt.lock.lock()
         interrupt.tx = requests
@@ -1181,21 +1093,6 @@ public final class FfiModel: Model {
             }
         }
         return loadMsValue
-    }
-
-    /// The thread that owns the engine frees it and then loads the next, so
-    /// there are never two. A model that was not loaded yet stays that way.
-    public func setSpeculativeDecoding(_ on: Bool) throws {
-        exchange.lock()
-        defer { exchange.unlock() }
-        guard on != speculativeDecoding else { return }
-        guard case .unloaded = try request(.unload(speculativeDecoding: on)) else {
-            throw SkyfallError("unexpected FFI response")
-        }
-        speculativeDecoding = on
-        guard loaded else { return }
-        loaded = false
-        _ = try ensureReady()
     }
 
     public func prepare(_ elements: [ModelElement]) throws -> Double {
@@ -1330,75 +1227,3 @@ public final class FfiModel: Model {
         _ = done.wait(timeout: .now() + 60)
     }
 }
-
-// ---------------------------------------------------------------------------
-// Library / dispatch discovery
-// ---------------------------------------------------------------------------
-
-/// The app bundle's `Contents/Frameworks/` directory, when the process runs
-/// inside a bundle (scripts/build_app.sh embeds the runtime dylibs there).
-/// Nil for a bare `swift build` executable.
-func bundledFrameworksDir() -> URL? {
-    let frameworks = Bundle.main.bundleURL.appendingPathComponent("Contents/Frameworks")
-    return FileManager.default.fileExists(atPath: frameworks.path) ? frameworks : nil
-}
-
-/// Resolve `liblitert-lm.dylib`: `--litert-lib` flag, then `SKYFALL_LITERT_LIB`,
-/// then the app bundle's `Contents/Frameworks/` copy, then the dev checkout's
-/// `.venv-litert/` copy.
-public func resolveLibPath(override: URL?) throws -> URL {
-    if let override {
-        if FileManager.default.fileExists(atPath: override.path) { return override }
-        throw SkyfallError(
-            "LiteRT-LM library not found: \(override.path) (pass --litert-lib or set SKYFALL_LITERT_LIB)"
-        )
-    }
-    if let value = ProcessInfo.processInfo.environment["SKYFALL_LITERT_LIB"] {
-        let path = URL(fileURLWithPath: value)
-        if FileManager.default.fileExists(atPath: path.path) { return path }
-        throw SkyfallError("SKYFALL_LITERT_LIB does not point at a file: \(path.path)")
-    }
-    if let frameworks = bundledFrameworksDir() {
-        let bundled = frameworks.appendingPathComponent("liblitert-lm.dylib")
-        if FileManager.default.fileExists(atPath: bundled.path) { return bundled }
-    }
-    let defaultPath = repoRoot().appendingPathComponent(DEFAULT_LIB_RELPATH)
-    if FileManager.default.fileExists(atPath: defaultPath.path) { return defaultPath }
-    throw SkyfallError(
-        "LiteRT-LM library not found: \(defaultPath.path) (pass --litert-lib or set SKYFALL_LITERT_LIB)"
-    )
-}
-
-/// Resolve the Apple Core AI dispatch directory (the directory holding
-/// `libLiteRtDispatch_AppleCoreAI.dylib`): `--dispatch-dir` flag, then
-/// `SKYFALL_DISPATCH_LIB_DIR`, then the app bundle's `Contents/Frameworks/`
-/// copy, then the dev checkout's `.venv-litert/` copy.
-public func resolveDispatchDir(override: URL?) throws -> URL {
-    func contains(_ path: URL) -> Bool {
-        FileManager.default.fileExists(atPath: path.appendingPathComponent(DISPATCH_DYLIB_NAME).path)
-    }
-    if let override {
-        if contains(override) { return override }
-        throw SkyfallError(
-            "Apple Core AI dispatch library not found: \(override.appendingPathComponent(DISPATCH_DYLIB_NAME).path) (pass --dispatch-dir or set SKYFALL_DISPATCH_LIB_DIR)"
-        )
-    }
-    if let value = ProcessInfo.processInfo.environment["SKYFALL_DISPATCH_LIB_DIR"] {
-        let path = URL(fileURLWithPath: value)
-        if contains(path) { return path }
-        throw SkyfallError("SKYFALL_DISPATCH_LIB_DIR does not contain \(DISPATCH_DYLIB_NAME): \(path.path)")
-    }
-    if let frameworks = bundledFrameworksDir() {
-        if contains(frameworks) { return frameworks }
-    }
-    let defaultPath = repoRoot().appendingPathComponent(DEFAULT_DISPATCH_RELPATH)
-    if contains(defaultPath) { return defaultPath }
-    throw SkyfallError(
-        "Apple Core AI dispatch library not found: \(defaultPath.appendingPathComponent(DISPATCH_DYLIB_NAME).path) (pass --dispatch-dir or set SKYFALL_DISPATCH_LIB_DIR)"
-    )
-}
-
-func packCStringsForEngine(_ targets: [String]) -> (buffer: [CChar], offsets: [Int]) {
-    packCStrings(targets)
-}
-

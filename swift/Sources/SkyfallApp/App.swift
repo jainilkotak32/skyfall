@@ -999,7 +999,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings: SettingsController
     private let history: HistoryController
     private var liveSettings = LiveSettings()
-    private let updates: UpdateController
     private var focusTestRunner: FocusTest?
     /// Round 9: first-run onboarding (live launches only).
     private var onboarding: OnboardingController?
@@ -1036,7 +1035,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         field = RequestFieldController(l10n: l10n)
         settings = SettingsController(l10n: l10n)
         history = HistoryController(l10n: l10n)
-        updates = UpdateController(model: .gitHub(), l10n: l10n)
         panels = PanelController(allowCapture: allowCapture, l10n: l10n)
         super.init()
     }
@@ -1109,7 +1107,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, self.canRelaunch else { return }
             self.onboarding?.permissions.relaunch()
         }
-        settings.onCheckForUpdates = { [weak self] in self?.checkForUpdates() }
         settings.onActivationChange = { [weak self] activation in
             (self?.driver as? RealSession)?.setVoiceActivation(activation)
             // Hands-free would hear the room while a request is typed.
@@ -1157,7 +1154,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installOnboarding()
         installMenuBar()
         installTypeShortcut()
-        installUpdates()
 
         // --onboarding-autopilot: walk the onboarding steps without a user
         // and exit at the Permissions step.
@@ -1212,7 +1208,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var canRelaunch: Bool {
         guard let onboarding, !onboarding.state.isDownloading else { return false }
         let snapshot = store.snapshot
-        if case .installing = updates.model.state { return false }
         return snapshot.state != .acting && snapshot.state != .stopping
             && !snapshot.paused && !snapshot.confirming
             && (snapshot.request == nil || snapshot.response != nil)
@@ -1703,7 +1698,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var muteMenuItem: NSMenuItem?
     private var stopMenuItem: NSMenuItem?
     private var typeMenuItem: NSMenuItem?
-    private var updateMenuItem: NSMenuItem?
     private let policyMenu = NSMenu()
 
     private func installMenuBar() {
@@ -1740,7 +1734,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typeMenuItem = add(l10n.string("typeRequest", table: .common), #selector(openRequestField))
         menu.addItem(.separator())
         add(l10n.string("menu.settings", table: .app), #selector(openSettings), key: ",")
-        updateMenuItem = add(l10n.string("menu.checkUpdates", table: .app), #selector(checkForUpdates))
         // Only while an agent is there.
         let agentsItem = NSMenuItem(title: "", action: #selector(openAgentSettings), keyEquivalent: "")
         agentsItem.target = self
@@ -1804,39 +1797,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func toggleMute() {
         setMicEnabled(!store.snapshot.micEnabled)
-    }
-
-    // MARK: Updates
-
-    private func installUpdates() {
-        let model = updates.model
-        model.beforeInstall = { [weak self] in
-            // Nothing may be clicked, typed or heard while the app is replaced.
-            self?.voicePreview?.cancel()
-            self?.stopRequest()
-            self?.session?.setMicEnabled(false)
-        }
-        model.installFailed = { [weak self] in
-            guard let self, self.settings.micEnabled else { return }
-            self.session?.setMicEnabled(true)
-        }
-        model.$available
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] version in
-                guard let self else { return }
-                self.updateMenuItem?.title = version.map { self.l10n.format("menu.updateTo", table: .app, $0) }
-                    ?? self.l10n.string("menu.checkUpdates", table: .app)
-            }
-            .store(in: &subscriptions)
-        guard !demo, !focusTest, !autopilot, requestText == nil else { return }
-        // A regular app has a window open: setup or Settings.
-        updates.startAutomaticChecks { [weak self] in
-            self?.store.snapshot.request == nil && NSApp.activationPolicy() != .regular
-        }
-    }
-
-    @objc private func checkForUpdates() {
-        updates.checkNow()
     }
 
     // MARK: Acting policy

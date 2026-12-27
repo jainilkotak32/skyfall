@@ -1,6 +1,6 @@
 import ApplicationServices
 import AppKit
-import SkyfallLiteRT
+import SkyfallLlama
 
 // ---------------------------------------------------------------------------
 // AX walk (mirror of `ax.rs`: live walk via the AX C API)

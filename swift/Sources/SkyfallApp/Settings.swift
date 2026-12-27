@@ -198,7 +198,6 @@ final class SettingsController {
     var onCursorChange: ((CursorLook) -> Void)?
     var onPointingChange: ((PointingSettings) -> Void)?
     var onAgentsChange: ((AgentSettings) -> Void)?
-    var onCheckForUpdates: (() -> Void)?
     var onActivationChange: ((VoiceActivation) -> Void)?
     var onTypeShortcutChange: ((TypeShortcut) -> Void)?
     var onVoiceEngineChange: ((VoiceEngineKind) -> Void)?
@@ -347,11 +346,6 @@ final class SettingsController {
                 LiveSettings().unblockApp(bundleId: bundleId)
                 self?.refresh()
             },
-            checksForUpdates: Binding(get: { UpdateModel.checksAutomatically }, set: {
-                UpdateModel.checksAutomatically = $0
-                self.refresh()
-            }),
-            onCheckForUpdates: { [weak self] in self?.onCheckForUpdates?() },
             activation: Binding(get: { self.activation }, set: {
                 self.activation = $0
                 self.onActivationChange?($0)
@@ -436,8 +430,6 @@ private struct SettingsPane: View {
     let blockedApps: [String: String]
     let onBlockApp: (String, String) -> Void
     let onUnblockApp: (String) -> Void
-    @Binding var checksForUpdates: Bool
-    let onCheckForUpdates: () -> Void
     @Binding var activation: VoiceActivation
     @Binding var wakesOnNameAlone: Bool
     @Binding var staysAwakeSeconds: Double
@@ -691,7 +683,7 @@ private struct SettingsPane: View {
         .disabled(!micEnabled)
         Section(l10n.string("voice.speech", table: .settings)) {
             Picker(selection: $voiceEngine) {
-                ForEach(VoiceEngineKind.allCases, id: \.self) { kind in
+                ForEach(VoiceEngineKind.available, id: \.self) { kind in
                     Text(l10n.string(Self.voiceEngineKey(kind), table: .settings)).tag(kind)
                 }
             } label: {
@@ -699,7 +691,6 @@ private struct SettingsPane: View {
                 Text(l10n.string(Self.voiceEngineDetailKey(voiceEngine), table: .settings))
             }
             .pickerStyle(.menu)
-            SpeechLanguageRow(engine: voiceEngine, onChange: onSpeechLanguageChange)
         }
         Section(l10n.string("voice.replies", table: .settings)) {
             Toggle(isOn: $speakReplies) {
@@ -742,10 +733,6 @@ private struct SettingsPane: View {
             }
         }
         Section {
-            Toggle(isOn: $fasterAnswers) {
-                Text(l10n.string("performance.faster", table: .settings))
-                Text(l10n.string("performance.faster.detail", table: .settings))
-            }
             if let lastActionMs, let medianActionMs {
                 LabeledContent(l10n.string("performance.last", table: .settings), value: duration(lastActionMs))
                 LabeledContent(l10n.string("performance.median", table: .settings), value: duration(medianActionMs))
@@ -774,19 +761,10 @@ private struct SettingsPane: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l10n.string("app.name", table: .settings)).font(.title2.weight(.semibold))
-                    if let version = UpdateModel.installedVersion {
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                         Text(l10n.format("about.version", table: .settings, version)).foregroundStyle(.secondary)
                     }
                 }
-            }
-        }
-        Section(l10n.string("about.updates", table: .settings)) {
-            Toggle(isOn: $checksForUpdates) {
-                Text(l10n.string("about.auto", table: .settings))
-                Text(l10n.string("about.auto.detail", table: .settings))
-            }
-            LabeledContent(l10n.string("about.check", table: .settings)) {
-                Button(l10n.string("about.checkNow", table: .settings)) { onCheckForUpdates() }
             }
         }
         if let library {

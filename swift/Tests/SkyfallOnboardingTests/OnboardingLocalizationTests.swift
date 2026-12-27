@@ -64,7 +64,7 @@ final class OnboardingLocalizationTests: XCTestCase {
         let standard = Permissions.accessibilitySteps(isSplit: false, l10n: .english)
         XCTAssertTrue(split.contains("System & App Protection Override"))
         XCTAssertTrue(split.contains("choose Override System Protections"))
-        XCTAssertTrue(standard.contains("Device Control and Data Access"))
+        XCTAssertTrue(standard.contains("Accessibility"))
         XCTAssertTrue(standard.contains("remove it with − and add it again"))
 
         let chineseSplit = Permissions.accessibilitySteps(isSplit: true, l10n: .chinese)

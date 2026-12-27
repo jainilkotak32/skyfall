@@ -54,7 +54,7 @@
 "models.downloads" = "Pobieranie";
 "models.finishing" = "Sprawdzanie i instalowanie…";
 "models.gb" = "%.1f GB";
-"models.gemma" = "Gemma 4 E2B Skyfall";
+"models.gemma" = "Gemma 4 E2B";
 "models.installed" = "Zainstalowano · %@";
 "models.kokoro" = "Kokoro v1.1-zh";
 "models.language" = "Model językowy";
@@ -88,7 +88,7 @@
 "models.tts" = "Odpowiedzi głosowe";
 "models.tts.detail" = "Opcjonalne chińskie i angielskie głosy do odpowiedzi.";
 "models.voice" = "Model mowy";
-"models.voice.detail" = "Dla rozpoznawania mowy Parakeet. Apple SpeechAnalyzer nie wymaga pobierania.";
+"models.voice.detail" = "Dla rozpoznawania mowy Parakeet.";
 "performance.detail" = "Czas od początku polecenia do proponowanej czynności. Mediana obejmuje do 10 ostatnich poleceń w tej sesji.";
 "performance.empty" = "Czasy odpowiedzi pojawią się, gdy Skyfall wykona polecenie.";
 "performance.faster" = "Szybsze odpowiedzi";
@@ -208,7 +208,7 @@
 "reply.get.label" = "Pobierz Kokoro w Modelach";
 "reply.kokoro" = "Kokoro Neural (zh/en)";
 "reply.missing" = "Nie zainstalowano";
-"reply.more" = "Więcej głosów: Ustawienia systemowe › Dostępność › Czytaj i mów.";
+"reply.more" = "Więcej głosów: Ustawienia systemowe › Dostępność › Zawartość mówiona.";
 "reply.premium" = " (premium)";
 "reply.preview" = "Podgląd";
 "reply.preview.chinese" = "Odsłuchaj chiński";

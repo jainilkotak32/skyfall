@@ -1,5 +1,11 @@
 import Foundation
 
+/// `a + b + c` for word lists. Long `+` chains are too much for the type
+/// checker of the Swift 6.0 that macOS 14 gets.
+func together(_ lists: [String]...) -> [String] {
+    lists.flatMap { $0 }
+}
+
 // ---------------------------------------------------------------------------
 // Languages
 //

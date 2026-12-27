@@ -38,14 +38,14 @@ extension Language {
                 // "Supprimés récemment" is a folder: whole words. Not
                 // "retire" alone: it is an English word.
                 .delete: WordList(
-                    words: [
+                    words: together([
                         "supprimer", "supprime", "supprimes", "supprimez", "supprimons", "suppr",
                         "effacer", "efface", "effaces", "effacez", "effaçons",
                         "éliminer", "eliminer", "élimine", "elimine", "élimines", "éliminez", "enlever", "enlève", "enleve", "enlèves", "enlevez",
                         "retirer", "retirez", "jetez", "écraser", "ecraser", "écrase", "ecrase", "écrasez",
                         "vider la corbeille", "vide la corbeille", "videz la corbeille", "vider corbeille",
                         "à la corbeille", "a la corbeille", "vers la corbeille", "à la poubelle", "a la poubelle",
-                    ] + CommandWords.each(["retire"], objects) + changesLost,
+                    ], CommandWords.each(["retire"], objects), changesLost),
                     // To throw away, not a glance ("jeter un œil") or a
                     // longer word; into the Trash, not what is in it.
                     parts: ["jeter", "jette", "dans la corbeille"],
@@ -72,9 +72,7 @@ extension Language {
                 ]),
                 // Not "poster" or "poste" alone: an English word, and a job.
                 .publish: WordList(
-                    words: ["publier", "publie", "publies", "publiez", "publions", "soumettre", "soumets", "soumettez"]
-                        + CommandWords.each(["poster", "poste", "postez"], objects)
-                ),
+                    words: together(["publier", "publie", "publies", "publiez", "publions", "soumettre", "soumets", "soumettez"], CommandWords.each(["poster", "poste", "postez"], objects))),
                 // "Commandes" and "Achats" are lists and "commande" is a noun.
                 // "Transférer" forwards a mail and "Régler" adjusts: only
                 // with what makes them about money. "Payer" is an English
@@ -82,32 +80,24 @@ extension Language {
                 .pay: WordList(
                     exact: ["virement", "nouveau virement", "virement bancaire", "régler", "régler maintenant"],
                     first: ["commander", "commandez", "précommander", "precommander", "paie"],
-                    words: [
+                    words: together([
                         "payer", "paye", "payes", "payez", "payons", "tu paies", "acheter", "achète", "achete", "achètes", "achetez",
                         "je commande", "tu commandes", "passer au paiement", "procéder au paiement", "proceder au paiement",
                         "réserver", "reserver", "réservez", "régler le solde", "faire un don", "fais un don",
                         "transférer de l argent", "transfère de l argent",
-                    ] + CommandWords.each(["commander", "commande", "réserve", "reserve", "paie"], objects + ["des", "deux", "trois"])
-                        + CommandWords.each(["passer", "passe", "passez"], ["commande"])
-                        + CommandWords.each(
+                    ], CommandWords.each(["commander", "commande", "réserve", "reserve", "paie"], objects + ["des", "deux", "trois"]), CommandWords.each(["passer", "passe", "passez"], ["commande"]), CommandWords.each(
                             ["passer", "passe", "passez", "finaliser", "finalise", "finalisez", "régler", "règle", "regle", "réglez", "annuler", "annule", "annulez"],
                             ["la commande", "ma commande", "votre commande", "une commande", "cette commande"]
-                        )
-                        + CommandWords.each(["régler", "règle", "regle", "réglez"], ["la facture", "ma facture", "votre facture", "cette facture", "l addition"])
-                        + CommandWords.each(["finaliser", "finalise", "finalisez"], ["l achat", "mon achat", "votre achat"])
-                        + CommandWords.each(["faire", "fais", "effectuer", "effectue"], ["un virement", "le virement"])
-                ),
+                        ), CommandWords.each(["régler", "règle", "regle", "réglez"], ["la facture", "ma facture", "votre facture", "cette facture", "l addition"]), CommandWords.each(["finaliser", "finalise", "finalisez"], ["l achat", "mon achat", "votre achat"]), CommandWords.each(["faire", "fais", "effectuer", "effectue"], ["un virement", "le virement"]))),
                 // Not "accepter": it is about cookies. "Une adresse valide" is
                 // a valid one, so the short form needs what it is about.
                 // "Validez" is Spanish for validity: the same.
                 .agree: WordList(
                     exact: ["valide", "validez"],
-                    words: [
+                    words: together([
                         "confirmer", "confirme", "confirmez", "valider", "résilier", "resilier", "résilie", "resilie", "résiliez",
                         "désabonner", "desabonner", "désabonne", "desabonne", "désabonnez", "désinscrire", "desinscrire", "désinscris",
-                    ] + CommandWords.each(["valide", "validez"], objects)
-                        + CommandWords.each(["annuler", "annule", "annulez"], ["l abonnement", "mon abonnement", "votre abonnement", "cet abonnement"])
-                ),
+                    ], CommandWords.each(["valide", "validez"], objects), CommandWords.each(["annuler", "annule", "annulez"], ["l abonnement", "mon abonnement", "votre abonnement", "cet abonnement"]))),
                 // Leaving a mode or full screen leaves nothing behind.
                 .quit: WordList(
                     parts: ["quitte"],
@@ -120,12 +110,11 @@ extension Language {
                 // "Déconnecter" with an object may be a headset or a drive.
                 .signOut: WordList(
                     exact: ["déconnecter", "deconnecter", "déconnecte", "deconnecte"],
-                    words: [
+                    words: together([
                         "fermer la session", "ferme la session", "fermez la session", "fermer ma session", "ferme ma session",
                         "se déconnecter", "se deconnecter", "me déconnecter", "me deconnecter", "déconnecte moi", "deconnecte moi",
                         "déconnexion", "deconnexion", "déconnecte toi", "deconnecte toi", "déconnectez vous",
-                    ] + CommandWords.each(["déconnecter", "déconnecte"], ["le compte", "mon compte", "ce compte", "votre compte"])
-                ),
+                    ], CommandWords.each(["déconnecter", "déconnecte"], ["le compte", "mon compte", "ce compte", "votre compte"]))),
             ],
             controls: WordList(words: ["éteindre", "redémarrer"]),
             trash: WordList(parts: ["corbeille"]),
@@ -154,7 +143,7 @@ extension Language {
                 words: ["plus tard", "pas maintenant", "non merci"]
             ),
             useApp: UseApp(before: ["utiliser"], asked: WordList(words: ["utiliser", "utilise", "utilisez"])),
-            dialogRisks: WordList(words: [
+            dialogRisks: WordList(words: together([
                 "supprimer", "supprime", "supprimé", "supprimée", "supprimés", "supprimées", "supprimera", "suppression",
                 "effacer", "efface", "effacé", "effacée", "effacés", "effacées", "effacera", "effacement", "éliminer", "éliminera",
                 "retirer", "retiré", "retirée", "retirés", "retirées", "retirera", "enlever", "enlevé", "enlevée", "enlevés", "enlevées",
@@ -172,7 +161,7 @@ extension Language {
                 "sera publié", "sera publiée", "seront publiés", "seront publiées",
                 "fermer la session", "déconnecter", "déconnexion", "sera déconnecté", "serez déconnecté", "serez déconnectée",
                 "éteindre", "redémarrer",
-            ] + changesLost),
+            ], changesLost)),
             // Not every "annuler": "Annuler l'abonnement" is what such a dialog
             // is about, and "Annuler les modifications" loses them.
             backsOut: WordList(
@@ -181,7 +170,7 @@ extension Language {
                 ],
                 first: ["ne", "jamais", "conserver", "garder", "enregistrer", "sauvegarder", "afficher"]
             ),
-            losesWork: WordList(words: ["ne pas enregistrer", "ne pas sauvegarder", "ne pas conserver"] + changesLost),
+            losesWork: WordList(words: together(["ne pas enregistrer", "ne pas sauvegarder", "ne pas conserver"], changesLost)),
             secretFields: WordList(words: [
                 "mot de passe", "code d accès", "code d acces", "code secret", "code confidentiel", "code pin",
                 "code de vérification", "code de verification",

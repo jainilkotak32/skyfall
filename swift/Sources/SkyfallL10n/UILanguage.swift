@@ -3,7 +3,7 @@ import Foundation
 /// A UI localization shipped in `SkyfallL10n`'s resource bundle (a BCP-47
 /// identifier such as `"en"`, `"zh-Hans"`, `"ja"`, `"fr"`).
 ///
-/// New languages are discovered automatically from `Bundle.module.localizations`
+/// New languages are discovered automatically from `Bundle.l10nResources.localizations`
 /// when a `<lang>.lproj` directory is added under `SkyfallL10n/Resources/`.
 public struct UILanguage: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
@@ -18,9 +18,10 @@ public struct UILanguage: RawRepresentable, Hashable, Sendable {
     /// All localizations bundled in `SkyfallL10n`, with English first and the
     /// remaining localizations sorted stably by identifier.
     public static var available: [UILanguage] {
-        let bundled = Bundle.module.localizations
+        let bundled = Bundle.l10nResources.localizations
             .filter { $0 != "Base" }
-            .map { UILanguage(rawValue: $0) }
+            // SwiftPM 6.0 writes "zh-hans.lproj".
+            .map { UILanguage(rawValue: Locale.canonicalLanguageIdentifier(from: $0)) }
         var seen = Set<UILanguage>()
         let unique = bundled.filter { seen.insert($0).inserted }
         let sorted = unique.sorted { lhs, rhs in

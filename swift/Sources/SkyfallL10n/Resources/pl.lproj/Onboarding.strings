@@ -102,7 +102,7 @@
 "prepare.skip.title" = "Spieszysz się?";
 "prepare.skip.detail" = "Pomiń ten krok, a model przygotuje się przy pierwszym użyciu.";
 "prepare.starting" = "Uruchamianie…";
-"prepare.loading" = "Wczytywanie modelu (pierwsze uruchomienie kompiluje jądra Core AI)…";
+"prepare.loading" = "Wczytywanie modelu (pierwsze uruchomienie kompiluje shadery GPU)…";
 "prepare.warming" = "Wykonywanie polecenia rozgrzewającego…";
 "prepare.failed" = "Przygotowanie nie powiodło się: %@";
 
@@ -110,7 +110,7 @@
 "permissions.detail" = "Aby odczytywać ekran, Skyfall potrzebuje uprawnień Dostępność i Nagrywanie ekranu. Mikrofon jest opcjonalny: polecenia możesz też wpisywać.";
 "permissions.accessibility" = "Dostępność";
 "permissions.accessibility.split" = "W panelu Obejście ochrony systemowej i aplikacji kliknij + i wybierz Skyfall. Jeśli macOS zapyta o zakres dostępu, wybierz Obejście ochrony systemowej. Następnie kliknij OK przy każdej pozycji i Pozwól. Dostęp tylko do niektórych aplikacji nie wystarczy.";
-"permissions.accessibility.standard" = "W macOS ta pozycja nazywa się Sterowanie urządzeniami i dostęp do danych. Włącz tam Skyfall. Jeśli go brakuje, kliknij + i dodaj Skyfall.app; jeśli jest włączony, ale niewykryty, usuń go przyciskiem − i dodaj ponownie.";
+"permissions.accessibility.standard" = "W macOS ta pozycja nazywa się Dostępność. Włącz tam Skyfall. Jeśli go brakuje, kliknij + i dodaj Skyfall.app; jeśli jest włączony, ale niewykryty, usuń go przyciskiem − i dodaj ponownie.";
 "permissions.screen" = "Nagrywanie ekranu";
 "permissions.screen.steps" = "Włącz Skyfall w panelu Nagrywanie ekranu i dźwięku systemowego (jeśli go brakuje, kliknij + i dodaj Skyfall.app), a potem uruchom go ponownie.";
 "permissions.microphone" = "Mikrofon";

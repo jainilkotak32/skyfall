@@ -353,7 +353,7 @@ public func benchTasks(_ args: TaskBenchArgs) async throws {
     defer { try? FileManager.default.removeItem(at: scratch) }
 
     let model = RecordingModel(try spawnModel(
-        model: SkyfallCore.modelRoot().appendingPathComponent(LITERT_MODEL_FILENAME),
+        model: SkyfallCore.modelRoot().appendingPathComponent(MODEL_FILENAME),
         litertLib: nil, dispatchDir: nil
     ))
     _ = try model.ensureReady()

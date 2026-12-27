@@ -1,3 +1,6 @@
+> **This is a port of Skyfall to macOS 14.** Start with [PORTING.md](PORTING.md).
+> Requirements, runtime and model below are upstream's (macOS 27).
+
 <p align="center">
   <img src="docs/images/app-icon.png" alt="Skyfall app icon" width="112">
 </p>

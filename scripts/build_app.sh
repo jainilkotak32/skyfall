@@ -5,18 +5,17 @@
 #
 # The app is an agent app (LSUIElement): no Dock icon, no app menu bar — its
 # home is the menu bar extra. Bundle id, version and build number come from
-# config/app.env. The runtime dylibs (scripts/fetch_runtime.sh) are embedded
-# in Contents/Frameworks/ and preferred at load time over the dev checkout's
-# .venv-litert/ copy; their SHA-256 is verified against config/runtime.lock
-# before anything is copied.
+# config/app.env. llama.cpp is linked into the executable
+# (scripts/build_llama.sh). The speech dylibs (scripts/fetch_runtime.sh) are
+# embedded in Contents/Frameworks/; their SHA-256 is verified against
+# config/runtime.lock before anything is copied.
 #
 # Without --release the script assembles from an existing
-# swift/.build/release/SkyfallApp (fast re-assembly); with --release it runs
-# `swift build -c release` first. Codesigned in place with the keychain's
-# Developer ID identity when there is one (so privacy grants survive rebuilds
-# and match the notarized release), else the persistent local identity, else
-# ad-hoc. SIGN_IDENTITY overrides; scripts/sign_app.sh and scripts/notarize.sh
-# do the timestamped release pass on top.
+# swift/.build/release/SkyfallApp (fast re-assembly); with --release it builds
+# first. Missing llama.cpp or speech dylibs are fetched. Codesigned in place
+# with the keychain's Developer ID identity when there is one (so privacy
+# grants survive rebuilds), else the persistent local identity, else ad-hoc.
+# SIGN_IDENTITY overrides.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -40,19 +39,14 @@ if [[ $release -eq 1 ]]; then build_configuration=release; else build_configurat
 source "$root/config/app.env"
 
 runtime="$root/build/runtime/lib"
-litert_dylib="$runtime/liblitert-lm.dylib"
-dispatch_dylib="$runtime/libLiteRtDispatch_AppleCoreAI.dylib"
 sherpa_dylib="$runtime/libsherpa-onnx-c-api.dylib"
 onnxruntime_dylib="$runtime/libonnxruntime.dylib"
 lock="$root/config/runtime.lock"
 icon="$root/assets/AppIcon.icns"
 entitlements="$root/config/Skyfall.entitlements"
 
-[[ -f "$litert_dylib" && -f "$dispatch_dylib" && -f "$sherpa_dylib" && -f "$onnxruntime_dylib" ]] || {
-	echo "runtime dylibs missing: $runtime" >&2
-	echo "run scripts/fetch_runtime.sh first" >&2
-	exit 1
-}
+[[ -f "$root/build/llama-install/lib/libllama.a" ]] || "$root/scripts/build_llama.sh"
+[[ -f "$sherpa_dylib" && -f "$onnxruntime_dylib" ]] || "$root/scripts/fetch_runtime.sh"
 [[ -f "$icon" ]] || {
 	echo "icon missing: $icon" >&2
 	echo "run scripts/make_icon.sh first" >&2
@@ -63,22 +57,10 @@ entitlements="$root/config/Skyfall.entitlements"
 verify_lock() {
 	[[ -f "$lock" ]] || {
 		echo "missing $lock" >&2
-		echo "run scripts/fetch_runtime.sh --force first" >&2
+		echo "run scripts/fetch_runtime.sh first" >&2
 		exit 1
 	}
 	local want got
-	want="$(grep '^LIBLITERT_LM_SHA256=' "$lock" | cut -d= -f2)"
-	got="$(shasum -a 256 "$litert_dylib" | cut -d' ' -f1)"
-	[[ "$want" == "$got" ]] || {
-		echo "liblitert-lm.dylib sha mismatch: bundle $got, lock $want" >&2
-		exit 1
-	}
-	want="$(grep '^DISPATCH_LIB_SHA256=' "$lock" | cut -d= -f2)"
-	got="$(shasum -a 256 "$dispatch_dylib" | cut -d' ' -f1)"
-	[[ "$want" == "$got" ]] || {
-		echo "libLiteRtDispatch_AppleCoreAI.dylib sha mismatch: bundle $got, lock $want" >&2
-		exit 1
-	}
 	want="$(grep '^LIBSHERPA_SHA256=' "$lock" | cut -d= -f2)"
 	got="$(shasum -a 256 "$sherpa_dylib" | cut -d' ' -f1)"
 	[[ "$want" == "$got" ]] || {
@@ -91,15 +73,13 @@ verify_lock() {
 		echo "libonnxruntime.dylib sha mismatch: bundle $got, lock $want" >&2
 		exit 1
 	}
-	echo "==> runtime lock verified ($(grep '^LITERT_LM_NIGHTLY_VERSION=' "$lock" | cut -d= -f2) + $(grep '^APPLE_COREAI_NIGHTLY_VERSION=' "$lock" | cut -d= -f2) + sherpa $(grep '^SHERPA_ONNX_VERSION=' "$lock" | cut -d= -f2))"
+	echo "==> runtime lock verified (sherpa $(grep '^SHERPA_ONNX_VERSION=' "$lock" | cut -d= -f2))"
 }
 verify_lock
 
 if [[ $release -eq 1 ]]; then
 	echo "==> swift build -c release"
-	cd "$root/swift"
-	swift build -c release
-	cd "$root"
+	"$root/scripts/swiftw.sh" build -c release --product SkyfallApp
 fi
 [[ -f "$bin" ]] || {
 	echo "missing $bin — run scripts/build_app.sh --release first" >&2
@@ -110,8 +90,6 @@ echo "==> assembling $app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$bin" "$app/Contents/MacOS/Skyfall"
-cp "$litert_dylib" "$app/Contents/Frameworks/liblitert-lm.dylib"
-cp "$dispatch_dylib" "$app/Contents/Frameworks/libLiteRtDispatch_AppleCoreAI.dylib"
 cp "$sherpa_dylib" "$app/Contents/Frameworks/libsherpa-onnx-c-api.dylib"
 cp "$onnxruntime_dylib" "$app/Contents/Frameworks/libonnxruntime.dylib"
 cp "$icon" "$app/Contents/Resources/AppIcon.icns"
@@ -190,10 +168,6 @@ $bundle_localizations
 	<!-- Screen capture: window thumbnails and the vision fallback. -->
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Skyfall captures a small thumbnail of the target window for the target chip. Captures stay on this Mac.</string>
-	<!-- Speech: SkyfallVoice links the Speech framework (the Apple SpeechAnalyzer
-	     voice benchmark candidate compiles into the binary). -->
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Skyfall transcribes your spoken requests with the local voice stack. Speech never leaves this Mac.</string>
 </dict>
 </plist>
 PLIST
@@ -227,10 +201,14 @@ fi
 
 sign_args=(--force --sign "${sign_identity:--}")
 if [[ -n "$sign_identity" ]]; then
-	sign_args+=(--options runtime --timestamp=none)
+	# The hardened runtime only with a Developer ID: an identity without a Team
+	# ID (the local one) would fail library validation on the speech dylibs.
+	hardened=()
+	[[ "$sign_identity" == "Developer ID Application"* ]] && hardened=(--options runtime)
+	sign_args+=(${hardened[@]+"${hardened[@]}"} --timestamp=none)
 	for dylib in "$app"/Contents/Frameworks/*.dylib; do
 		[[ -f "$dylib" ]] || continue
-		codesign --force --sign "$sign_identity" --options runtime --timestamp=none "$dylib"
+		codesign --force --sign "$sign_identity" ${hardened[@]+"${hardened[@]}"} --timestamp=none "$dylib"
 	done
 	[[ -f "$entitlements" ]] && sign_args+=(--entitlements "$entitlements")
 fi

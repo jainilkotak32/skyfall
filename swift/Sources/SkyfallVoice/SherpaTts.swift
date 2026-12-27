@@ -1,7 +1,7 @@
 import CSherpaOnnx
 import Darwin
 import Foundation
-import Synchronization
+import SkyfallCore
 
 public let kokoroModelID = "kokoro-multi-lang-v1_1"
 
@@ -172,17 +172,17 @@ private final class KokoroModel {
 public actor SherpaTtsEngine {
     private let modelsRoot: URL
     private var model: KokoroModel?
-    private nonisolated let cancelled = Atomic<Bool>(false)
+    private nonisolated let cancelled = Mutex(false)
 
     public init(modelsRoot: URL) { self.modelsRoot = modelsRoot }
 
     public nonisolated func cancelGeneration() {
-        cancelled.store(true, ordering: .relaxed)
+        cancelled.withLock { $0 = true }
     }
 
     /// Render one sentence. The caller can enqueue it while rendering the next.
     public func generate(_ text: String, speakerId: Int32, speed: Float) throws -> (samples: [Float], sampleRate: Int32) {
-        cancelled.store(false, ordering: .relaxed)
+        cancelled.withLock { $0 = false }
         try Task.checkCancellation()
         if model == nil {
             guard let directory = kokoroDirectory(modelsRoot: modelsRoot) else {
@@ -193,7 +193,7 @@ public actor SherpaTtsEngine {
         guard let model, speakerId >= 0, speakerId < model.tts.numSpeakers(model.handle),
               speed.isFinite, speed > 0, !text.isEmpty, !text.utf8.contains(0)
         else { throw SkyfallVoiceError("Invalid Kokoro synthesis parameters") }
-        guard !cancelled.load(ordering: .relaxed) else { throw CancellationError() }
+        guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
         try Task.checkCancellation()
 
         guard uncoveredKokoroEnglishWords(in: text, lexicon: model.lexicon.english).isEmpty else {
@@ -210,11 +210,11 @@ public actor SherpaTtsEngine {
             model.tts.generate(model.handle, $0, &options, { _, _, _, context in
                 guard let context else { return 0 }
                 let engine = Unmanaged<SherpaTtsEngine>.fromOpaque(context).takeUnretainedValue()
-                return engine.cancelled.load(ordering: .relaxed) ? 0 : 1
+                return engine.cancelled.withLock { $0 } ? 0 : 1
             }, Unmanaged.passUnretained(self).toOpaque())
         }
         defer { if let result { model.tts.destroyAudio(result) } }
-        guard !cancelled.load(ordering: .relaxed) else { throw CancellationError() }
+        guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
         try Task.checkCancellation()
         guard let audio = result?.pointee, let samples = audio.samples, audio.n > 0,
               audio.sample_rate > 0, audio.sample_rate == model.tts.sampleRate(model.handle)

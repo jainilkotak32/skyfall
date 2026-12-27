@@ -153,7 +153,7 @@ private let liveLoopEnabled = ProcessInfo.processInfo.environment["SKYFALL_LIVE_
     func fixtureScenarios() async throws {
         await MainActor.run { _ = NSApplication.shared }
         let model = try FfiModel(
-            model: SkyfallCore.repoRoot().appendingPathComponent(DEFAULT_LITERT_MODEL),
+            model: SkyfallCore.repoRoot().appendingPathComponent(DEFAULT_MODEL_PATH),
             libOverride: nil, dispatchOverride: nil
         )
         _ = try model.ensureReady()

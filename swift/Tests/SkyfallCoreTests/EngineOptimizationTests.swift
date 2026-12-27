@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 @testable import SkyfallCore
-import func SkyfallLiteRT.withDrafterFallback
 
 private final class MinimalMockModel: Model {
     var name: String { "minimal-mock" }
@@ -27,54 +26,6 @@ private final class MinimalMockModel: Model {
 }
 
 @Suite struct EngineOptimizationTests {
-    @Test("An engine that fails with the drafter is made once more without it")
-    func drafterFallback() throws {
-        enum Failure: Error { case withDrafter, withoutDrafter }
-        var tries: [Bool] = []
-        func create(_ wanted: Bool, failing: Set<Bool>) throws -> (created: String, speculativeDecoding: Bool) {
-            tries = []
-            return try withDrafterFallback(speculativeDecoding: wanted) { on in
-                tries.append(on)
-                if failing.contains(on) { throw on ? Failure.withDrafter : Failure.withoutDrafter }
-                return "engine"
-            }
-        }
-        #expect(try create(true, failing: []).speculativeDecoding)
-        #expect(tries == [true])
-        #expect(try !create(true, failing: [true]).speculativeDecoding)
-        #expect(tries == [true, false])
-        #expect(try !create(false, failing: [true]).speculativeDecoding)
-        #expect(tries == [false])
-        // Not the drafter's fault: the plain engine's error is the one to report.
-        #expect(throws: Failure.withoutDrafter) { try create(true, failing: [true, false]) }
-        #expect(tries == [true, false])
-    }
-
-    @Test func packCStringsNullTerminatesContiguously() {
-        let targets = ["A", "none", "café", "", "🚀"]
-        let (buffer, offsets) = packCStringsForEngine(targets)
-        #expect(offsets.count == targets.count)
-
-        let expectedBytes = targets.reduce(0) { $0 + $1.utf8.count + 1 }
-        #expect(buffer.count == expectedBytes)
-
-        buffer.withUnsafeBufferPointer { raw in
-            let base = raw.baseAddress!
-            for (index, target) in targets.enumerated() {
-                let offset = offsets[index]
-                let decoded = String(cString: base.advanced(by: offset))
-                #expect(decoded == target)
-                #expect(buffer[offset + target.utf8.count] == 0)
-            }
-        }
-    }
-
-    @Test func packCStringsHandlesEmptyInput() {
-        let (buffer, offsets) = packCStringsForEngine([])
-        #expect(buffer.isEmpty)
-        #expect(offsets.isEmpty)
-    }
-
     @Test func streamingTrimBufferMatchesFoundationTrim() {
         let sequences: [[String]] = [
             ["", "   ", "\n\t"],

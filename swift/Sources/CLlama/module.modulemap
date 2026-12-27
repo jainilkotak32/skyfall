@@ -1,0 +1,7 @@
+// llama.cpp as scripts/build_llama.sh installs it into build/llama-install.
+module CLlama {
+    header "../../../build/llama-install/include/llama.h"
+    header "../../../build/llama-install/include/mtmd.h"
+    header "../../../build/llama-install/include/mtmd-helper.h"
+    export *
+}

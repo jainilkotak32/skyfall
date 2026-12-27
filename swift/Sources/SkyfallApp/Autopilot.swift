@@ -102,7 +102,7 @@ enum OnboardingAutopilot {
 
         // Prepare: the fake model has no Core AI compile to warm, so the
         // step is skippable; a real model would run the warm-up decide.
-        if controller.lock.model.first?.dest == SkyfallCore.LITERT_MODEL_FILENAME {
+        if controller.lock.model.first?.dest == SkyfallCore.MODEL_FILENAME {
             log("step=prepare: running the warm-up")
             do {
                 let outcome = try await controller.prepare { message in

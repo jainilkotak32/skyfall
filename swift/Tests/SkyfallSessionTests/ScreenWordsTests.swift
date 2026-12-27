@@ -1,5 +1,5 @@
 import Foundation
-import Synchronization
+import SkyfallCore
 import Testing
 @testable import SkyfallSession
 

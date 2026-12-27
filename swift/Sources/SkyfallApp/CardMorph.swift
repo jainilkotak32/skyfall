@@ -58,9 +58,17 @@ enum CardShape {
     }
 }
 
+// Written out: the `@Entry` macro comes with Xcode, not the Command Line Tools.
+private struct CardProgressKey: EnvironmentKey {
+    static let defaultValue: Double = 1
+}
+
 extension EnvironmentValues {
     /// How far the card has opened; its parts appear along with it.
-    @Entry var cardProgress: Double = 1
+    var cardProgress: Double {
+        get { self[CardProgressKey.self] }
+        set { self[CardProgressKey.self] = newValue }
+    }
 }
 
 extension View {

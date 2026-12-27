@@ -1,5 +1,5 @@
 import Foundation
-import SkyfallLiteRT
+import SkyfallLlama
 
 // ---------------------------------------------------------------------------
 // skyfall bench everyday / skyfall bench speed

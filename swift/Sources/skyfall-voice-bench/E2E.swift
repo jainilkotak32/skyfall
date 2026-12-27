@@ -305,7 +305,7 @@ struct E2E: AsyncParsableCommand {
             driver.warmModel()
         } else {
             let model = try spawnModel(
-                model: modelsRoot.appendingPathComponent(SkyfallCore.LITERT_MODEL_FILENAME),
+                model: modelsRoot.appendingPathComponent(SkyfallCore.MODEL_FILENAME),
                 litertLib: nil, dispatchDir: nil
             )
             driver.modelOverride = model
@@ -495,8 +495,9 @@ struct E2E: AsyncParsableCommand {
         let graded = results.filter { $0.decisionCorrect != nil }
         let decisionCorrectCount = graded.filter { $0.decisionCorrect == true }.count
 
-        let document: JSONValue = .object([
-            ("args", .object([
+        let document: JSONValue = { () -> JSONValue in
+            var fields: [(String, JSONValue)] = []
+            fields.append(("args", .object([
                 ("manifest", .string(manifest ?? "bench/voice/manifest.json")),
                 ("wav_dir", .string(wavDir ?? "bench/voice/wavs")),
                 ("noises", .string(noises)),
@@ -508,16 +509,16 @@ struct E2E: AsyncParsableCommand {
                 ("idle_seconds", .number(idleSeconds)),
                 ("speaking_seconds", .number(speakingSeconds)),
                 ("limit", .int(limit)),
-            ])),
-            ("machine", .object([
+            ])))
+            fields.append(("machine", .object([
                 ("machine", .string(cpuBrand())),
                 ("os", .string(ProcessInfo.processInfo.operatingSystemVersionString)),
                 ("cores", .int(ProcessInfo.processInfo.activeProcessorCount)),
                 ("date", .string(isoDate())),
-            ])),
-            ("idle", idle ?? .null),
-            ("speaking", speaking ?? .null),
-            ("summary", .object([
+            ])))
+            fields.append(("idle", idle ?? .null))
+            fields.append(("speaking", speaking ?? .null))
+            fields.append(("summary", .object([
                 ("files", .int(results.count)),
                 ("timed_out", .int(results.filter { $0.timedOut }.count)),
                 ("median_ms", .object(medianDeltas)),
@@ -529,9 +530,10 @@ struct E2E: AsyncParsableCommand {
                 ("graded", .int(graded.count)),
                 ("decision_correct", .int(decisionCorrectCount)),
                 ("decision_wrong", .int(graded.count - decisionCorrectCount)),
-            ])),
-            ("files", .array(results.map { $0.jsonValue })),
-        ])
+            ])))
+            fields.append(("files", .array(results.map { $0.jsonValue })))
+            return .object(fields)
+        }()
         try JSON.stringify(document, sortedKeys: true).write(
             to: resultsURL, atomically: true, encoding: .utf8
         )

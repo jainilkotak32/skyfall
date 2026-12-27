@@ -144,29 +144,6 @@ struct Run: AsyncParsableCommand {
                         )
                     ))
                 }
-            case "apple", "apple-vad":
-                let gated = name == "apple-vad"
-                let candidate = try AppleCandidate(
-                    name: name, options: AppleRunOptions(vadGated: gated),
-                    library: gated ? library : nil, vadModel: gated ? paths.sileroModel : nil
-                )
-                loadMs = try await candidate.prepareAssets()
-                print("== \(name): asset prepare \(Int(loadMs)) ms ==")
-                for setName in sets {
-                    let jsonl = try JSONLStore(
-                        url: resultsURL.appendingPathComponent("results-\(name).\(setName).jsonl")
-                    )
-                    setDocuments.append((
-                        setName,
-                        try await runApplePass(
-                            candidate, files: setName == "latency" ? latencyFiles : manifest.entries,
-                            paced: setName == "latency", jsonl: jsonl, trees: trees, paths: paths,
-                            specsById: specsById, specsByText: specsByText,
-                            idleSeconds: setName == "latency" ? idleSeconds : 0,
-                            speculative: !noSpeculative
-                        )
-                    ))
-                }
             default:
                 print("unknown candidate \(name), skipping")
                 continue
@@ -483,58 +460,6 @@ func runSherpaPass(
         let final = file.finalMs.map { String(format: "%.0f", $0) } ?? "—"
         print(String(format: "   %-36.36@ feed %6.0f ms post %6.0f ms  final %@ ms  wer %.2f  %@",
                      entry.id, feedMs, postMs, final, report.wer, file.finalText))
-    }
-    let busyCpu = (ProcessMetrics.cpuSeconds() - cpuBefore) / max(0.001, (uptimeMs() - filesWallStart) / 1000) * 100
-
-    return passJSON(
-        set: setName, idleCpu: idleCpu, busyCpu: busyCpu, peakRss: peakRss,
-        peakFootprint: peakFootprint, lines: try jsonl.allLines()
-    )
-}
-
-func runApplePass(
-    _ candidate: AppleCandidate, files: [ManifestEntry], paced: Bool, jsonl: JSONLStore,
-    trees: TreeCache, paths: BenchPaths, specsById: [String: CommandSpec],
-    specsByText: [String: CommandSpec], idleSeconds: Double, speculative: Bool
-) async throws -> JSONValue {
-    let setName = paced ? "latency" : "accuracy"
-    let todo = files.filter { !jsonl.contains($0.id) }
-    print("== \(candidate.name) [\(setName)]: \(files.count) files, \(todo.count) to run ==")
-    var idleCpu: Double?
-    if paced {
-        // Idle probe: silence through the analyzer.
-        let silenceEntry = ManifestEntry(
-            id: "idle", command: "", group: "idle", file: "-", voice: "-", ratePercent: 0, noise: "clean",
-            sampleRate: 16000, speechStartSample: 0, speechEndSample: 16000,
-            totalSamples: Int(idleSeconds * 16000)
-        )
-        let silenceWav = WavFile(sampleRate: 16000, samples: [Float](repeating: 0, count: Int(idleSeconds * 16000)))
-        let idleSpec = CommandSpec(id: "idle", text: "", group: "idle", tree: nil)
-        let cpuBeforeIdle = ProcessMetrics.cpuSeconds()
-        _ = try await candidate.run(silenceWav, entry: silenceEntry, spec: idleSpec, paced: true)
-        idleCpu = (ProcessMetrics.cpuSeconds() - cpuBeforeIdle) / idleSeconds * 100
-        print(String(format: "   idle cpu %.1f%%", idleCpu ?? 0))
-    }
-
-    let cpuBefore = ProcessMetrics.cpuSeconds()
-    let filesWallStart = uptimeMs()
-    var peakRss = ProcessMetrics.residentMiB()
-    var peakFootprint = ProcessMetrics.footprintMiB()
-    var elementCache = [String: [Element]]()
-
-    for entry in todo {
-        let wav = try WavFile.read(paths.wavDir.appendingPathComponent(entry.file))
-        let commandId = entry.id.split(separator: "--").first.map(String.init) ?? entry.id
-        let spec = specsById[commandId] ?? specsByText[entry.command]
-            ?? CommandSpec(id: commandId, text: entry.command, group: entry.group, tree: nil)
-        let elements = try loadElements(spec, trees: trees, cache: &elementCache)
-        let file = try await candidate.run(wav, entry: entry, spec: spec, paced: paced)
-        let report = postProcess(file, elements: elements, speculative: speculative)
-        peakRss = max(peakRss, ProcessMetrics.residentMiB())
-        peakFootprint = max(peakFootprint, ProcessMetrics.footprintMiB())
-        try jsonl.append(report.jsonValue)
-        let final = file.finalMs.map { String(format: "%.0f", $0) } ?? "—"
-        print(String(format: "   %-36.36@ final %@ ms  wer %.2f  %@", entry.id, final, report.wer, file.finalText))
     }
     let busyCpu = (ProcessMetrics.cpuSeconds() - cpuBefore) / max(0.001, (uptimeMs() - filesWallStart) / 1000) * 100
 

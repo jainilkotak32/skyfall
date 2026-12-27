@@ -7,8 +7,8 @@
 # `dest`), gated (Hugging Face token required). `dest` is relative to the
 # model root (~/Library/Application Support/Skyfall/models).
 #
-# The model URL is pinned to one Hugging Face revision, so a later upload cannot
-# break the hash check of a shipped app. To move to a new one, change the
+# The model URLs are pinned to one Hugging Face revision each, so a later upload
+# cannot break the hash check of a shipped app. To move to a new one, change the
 # revision, sha256 and bytes together.
 #
 # The speech files are copies in the releases of PycKamil/skyfall-models. The
@@ -18,18 +18,28 @@
 # own repository: the updater reads all its releases and fails on a tag that is
 # not a version.
 #
-# The model SHA-256 equals the locally verified copy:
-#   shasum -a 256 models/gemma-4-E2B-skyfall_coreai_4k.litertlm
+# Both [model] files are one package: the language model and its vision
+# encoder. Their `dest` names must match MODEL_FILENAME and PROJECTOR_FILENAME.
 
 [model]
-id: gemma-4-E2B-skyfall_coreai_4k
-name: Gemma 4 E2B Skyfall (Core AI, 4k context)
-dest: gemma-4-E2B-skyfall_coreai_4k.litertlm
-url: https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai/resolve/3b011f7cc4efee7ea2b7d17cc629ec04f8060104/gemma-4-E2B-skyfall_coreai_4k.litertlm
-sha256: 205e18aeb786ebbc435af080a42545948f90e974969baae90482993c3fc57278
-bytes: 3193123456
+id: gemma-4-E2B-it-qat-q4_0
+name: Gemma 4 E2B (QAT, 4-bit GGUF)
+dest: gemma-4-E2B_q4_0-it.gguf
+url: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf
+sha256: fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634
+bytes: 3349516256
 license: Apache-2.0
-license_url: https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai#licence
+license_url: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
+gated: false
+
+id: gemma-4-E2B-it-mmproj-q8_0
+name: Gemma 4 E2B vision encoder (8-bit GGUF)
+dest: mmproj-gemma-4-E2B-it-Q8_0.gguf
+url: https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/mmproj-gemma-4-E2B-it-Q8_0.gguf
+sha256: 042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429
+bytes: 557368096
+license: Apache-2.0
+license_url: https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF
 gated: false
 
 [voice]

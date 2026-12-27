@@ -26,7 +26,7 @@ public final class ModelPreparer: @unchecked Sendable {
         l10n: L10n = .english,
         progress: @escaping @Sendable (String) -> Void
     ) async throws -> Result {
-        let modelURL = modelsRoot.appendingPathComponent(SkyfallCore.LITERT_MODEL_FILENAME)
+        let modelURL = modelsRoot.appendingPathComponent(SkyfallCore.MODEL_FILENAME)
         return try await Task.detached(priority: .userInitiated) {
             progress(l10n.string("prepare.loading", table: .onboarding))
             let model = try FfiModel(model: modelURL, libOverride: nil, dispatchOverride: nil)

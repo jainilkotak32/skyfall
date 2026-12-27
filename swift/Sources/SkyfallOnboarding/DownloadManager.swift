@@ -3,7 +3,6 @@ import Foundation
 import SkyfallCore
 import SkyfallL10n
 import SkyfallVoice
-import Synchronization
 
 // ---------------------------------------------------------------------------
 // DownloadManager — the first-run model download.

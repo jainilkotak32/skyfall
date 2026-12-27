@@ -194,7 +194,8 @@ private func call(_ id: Int, _ tool: String, _ arguments: String = "{}") -> Stri
             relay.receive(call(looks, "look"))
             defer { looks += 1 }
             let line = try await lines.answer(looks).text.split(separator: "\n").first { $0.contains("\u{201C}\(name)\u{201D}") }
-            return try String(#require(line?.split(separator: "[").last?.split(separator: "]").first))
+            let found: Substring? = line?.split(separator: "[").last?.split(separator: "]").first
+            return try String(#require(found))
         }
 
         private var looks = 1000
@@ -752,7 +753,8 @@ private func call(_ id: Int, _ tool: String, _ arguments: String = "{}") -> Stri
         other.receive(call(4, "look"))
         let text = try await otherLines.answer(4).text
         let line = try #require(text.split(separator: "\n").first { $0.contains("Search") })
-        let id = try #require(line.split(separator: "[").last?.split(separator: "]").first)
+        let found: Substring? = line.split(separator: "[").last?.split(separator: "]").first
+        let id = try #require(found)
         other.receive(call(5, "click", "{\"id\":\"\(id)\"}"))
         try await setup.harness.collector.waitUntil { $0.filter(Self.isPermission).count == 2 }
         setup.harness.driver.globalStop()
