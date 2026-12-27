@@ -1,5 +1,5 @@
-> **This is a port of Skyfall to macOS 14.** Start with [PORTING.md](PORTING.md).
-> Requirements, runtime and model below are upstream's (macOS 27).
+> **An unofficial port of [Skyfall](https://github.com/PycKamil/skyfall) to macOS 14.**
+> The original needs macOS 27. [PORTING.md](PORTING.md) lists what differs.
 
 <p align="center">
   <img src="docs/images/app-icon.png" alt="Skyfall app icon" width="112">
@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PycKamil/skyfall/releases/latest"><strong>Download for macOS</strong></a><br>
-  <sub>Alpha · Apple silicon · macOS 27 or later · downloads a 3.2 GB model during setup</sub>
+  <a href="#building-and-running"><strong>Build from source</strong></a><br>
+  <sub>Experimental · Apple silicon · macOS 14 or later, tested on 14.8.3 · downloads about 3.9 GB of models during setup, plus 520 MB for voice</sub>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS%2027+-111827?style=flat-square" alt="macOS 27 and later">
+  <img src="https://img.shields.io/badge/platform-macOS%2014+-111827?style=flat-square" alt="macOS 14 and later">
   <img src="https://img.shields.io/badge/language-Swift%206-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/inference-on--device-16875b?style=flat-square" alt="On-device inference">
   <img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-52606d?style=flat-square" alt="MIT or Apache 2.0 license">
@@ -39,18 +39,16 @@
 </p>
 
 > [!WARNING]
-> **Skyfall is alpha software.** It runs on nightly builds of
-> [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and its Apple Core AI
-> support, not on a stable release. Expect bugs, wrong actions and breaking
-> changes. Skyfall clicks and types for real in the apps you allow, so choose
-> "Just Show Me" for anything you can't afford to lose. The exact versions are pinned in
-> [`config/runtime.lock`](config/runtime.lock).
+> **This port is experimental.** It runs a standard Gemma 4 E2B on llama.cpp,
+> not the model the original was tuned with. In real apps it is hit and miss:
+> short, simple commands work best, and it can click the wrong thing. Skyfall
+> clicks and types for real in the apps you allow, so start with "Just Show Me".
 
 Skyfall lives in the menu bar. Choose a window or page, speak or type a
 request, then review the proposed action. Planning and screen understanding
-run on the Apple Neural Engine through LiteRT-LM and Gemma 4 E2B; vision
-grounding helps with controls the accessibility tree cannot expose. Speech
-uses Parakeet TDT with Silero VAD, or Apple's SpeechAnalyzer.
+run on the Mac's GPU through llama.cpp and Gemma 4 E2B; vision grounding helps
+with controls the accessibility tree cannot expose. Speech uses Parakeet TDT
+with Silero VAD, or Qwen3-ASR.
 
 | Private by default | Review before action | Voice or text |
 | --- | --- | --- |
@@ -82,7 +80,7 @@ and plans the next step, until the request is finished.
 `scripts/make_overview_diagram.py` draws it.
 
 The details are in [Decision cascade](#decision-cascade) and
-[Model backend](#model-backend-in-process-litert-lm).
+[Model backend](#model-backend-in-process-llamacpp).
 
 ## The app
 
@@ -93,15 +91,14 @@ wordmark to snap back), a settings window, and an onboarding window that walks
 a first-time user through:
 
 1. **Welcome** — what the agent is and what stays on the Mac.
-2. **Download** — the required Gemma 4 E2B Core AI model (~3.2 GB), then
+2. **Download** — the required Gemma 4 E2B model and vision encoder (~3.9 GB), then
    choose the recommended Parakeet voice model (~500 MB) or skip voice for
    now. Only selected files download; Settings › Models
    downloads, resumes or removes each model later. Downloads use the URLs and SHA-256
    hashes pinned in `config/models.lock`, with resume, checksum verification
    and disk-space checks.
-3. **Prepare** — first-run device compilation (~25 s cold, cached after).
-4. **Permissions** — Accessibility (tree walk; "System & App Protection
-   Override" from macOS 27.3), Screen Recording (capture,
+3. **Prepare** — loads the model; the first load compiles the GPU shaders.
+4. **Permissions** — Accessibility (tree walk), Screen Recording (capture,
    requested through ScreenCaptureKit) and an optional Microphone. A Screen
    Recording grant applies only to a new process, so the step offers a
    relaunch once it has been requested.
@@ -115,7 +112,7 @@ irreversible actions always confirm, except with "never ask"), what to do when S
 (ask for each app, the default; only show; allow in all apps; never ask, which
 turns every confirmation off) with the list of
 apps always allowed, the voice-input toggle, a last/recent-median response
-readout, a switch for faster answers (on by default), model management (download, pause, resume and remove for each model) and the fixed
+readout, model management (download, pause, resume and remove for each model) and the fixed
 shortcut list. The Cursor tab picks how Skyfall's cursor looks (Tag, which says what
 it is doing, Ring or Glow), its color and size, and whether it glides between
 targets. Pointing decides whether "click this" and "what does this do?" mean the
@@ -123,11 +120,10 @@ control under the mouse. A red dot on the bar means every app is allowed.
 General also has start at login and the state of the three permissions. Actions has
 a list of apps Skyfall never opens, clicks or types in, whatever the policy; it can
 still read them. Voice picks when Skyfall listens (always, after "Hey Skyfall", or
-while ⌥Space is held), the microphone (with its level), whether to ignore sound from this Mac, the language
-for Apple SpeechAnalyzer, and the voice and speed of spoken replies. Privacy turns the action
+while ⌥Space is held), the microphone (with its level), whether to ignore sound from this Mac,
+and the voice and speed of spoken replies. Privacy turns the action
 history off, limits how long it is kept, and clears it.
-It also has the update check: at launch and once a day Skyfall asks GitHub for a
-newer release, and installs it only after a click on Update and Relaunch. During a request
+This port has no update check. During a request
 the card has a Stop button, and Undo when the last action can be undone.
 
 While nothing goes on, the bar is folded to a small icon; it opens when Skyfall hears
@@ -155,52 +151,56 @@ can return to it from the privacy prompts and System Settings.
 
 ## Local models
 
-- **Planning and vision:** [Gemma 4 E2B Skyfall](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai),
-  a Gemma 4 E2B fine-tuned on Skyfall's prompts, Core AI 4k context
-  (`gemma-4-E2B-skyfall_coreai_4k.litertlm`), downloaded by onboarding into
-  `~/Library/Application Support/Skyfall/models/` and verified against
-  `config/models.lock`. For development from the repository, the same file is
-  expected at `models/` (gitignored) plus the runtime dylibs in
-  `.venv-litert/`.
-- **Runtime libraries:** `scripts/fetch_runtime.sh` downloads the pinned PyPI
-  wheels (LiteRT-LM + Apple Core AI dispatch) and the sherpa-onnx 2.0.4
-  macOS arm64 tarball, extracts the four dylibs the bundle ships into
-  `build/runtime/` (`liblitert-lm`, `libLiteRtDispatch_AppleCoreAI`,
-  `libsherpa-onnx-c-api`, `libonnxruntime`), and pins their SHA-256 in
-  `config/runtime.lock`.
+- **Planning and vision:** Google's
+  [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf)
+  (QAT, 4-bit GGUF) and its
+  [vision encoder](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF),
+  downloaded by onboarding into `~/Library/Application Support/Skyfall/models/`
+  and verified against `config/models.lock`. The original's fine-tuned model is
+  published only for Core AI, which needs macOS 27. For development from the
+  repository, the same files can go in `models/` (gitignored).
+- **Runtime:** `scripts/build_llama.sh` builds a pinned llama.cpp release, which
+  is linked into the app. `scripts/fetch_runtime.sh` downloads the sherpa-onnx
+  2.0.4 dylibs for speech and pins their SHA-256 in `config/runtime.lock`.
 - **Voice (optional):** Parakeet TDT 0.6B v3 int8 + Silero VAD v5, also
   pinned in `config/models.lock`; the bundle ships the sherpa-onnx c-api
   dylib and its `libonnxruntime`.
 
-The first model run compiles the decode graph for the device (~25 s). With a
-warm engine the model loads in ~2–3 s from the persistent cache under
-`models/litert-cache/`; without it every process recompiles into a ~1 GB
-`$TMPDIR` folder.
+The first model load compiles the Metal shaders (about 18 s on an M3); later
+loads take about half a second.
 
 ## Building and running
 
-Requirements: an Apple silicon Mac on macOS 27 or later (the Neural Engine
-runtime needs it), a Swift 6.4+ toolchain (Xcode 27+), **Accessibility**
-permission for your terminal (live tree walk) and **Screen Recording** for
-capture. The package dependencies are `swift-argument-parser` and
-[`AppUpdater`](https://github.com/mxcl/AppUpdater) (updates from GitHub releases).
+Requirements: an Apple silicon Mac on macOS 14 or later, the Command Line Tools
+(`xcode-select --install`; Xcode is not needed) and CMake
+(`brew install cmake`). Tested on an M3 with 16 GB and macOS 14.8.3.
 
 ```sh
-cd swift
-swift build -c release            # -> swift/.build/release/skyfall
-swift test                        # unit tests; real-model tests skip
-SKYFALL_REAL_MODEL=1 swift test   # + the two real-model tests
-
-../scripts/build_app.sh --release # -> build/Skyfall.app
+git clone -b macos-14 https://github.com/jainilkotak32/skyfall.git
+cd skyfall
+scripts/build_app.sh --release   # the first run also builds llama.cpp and fetches the speech libraries
 open build/Skyfall.app
 ```
 
-`build_app.sh` signs the bundle as it assembles it, so privacy grants survive
-rebuilds: `SIGN_IDENTITY`, else the keychain's first Developer ID Application
-identity, else the self-signed "Skyfall Local Development" identity from
-`scripts/setup_local_codesign.sh`, else ad-hoc (grants reset every rebuild).
-The release chain — runtime fetch, icon, bundle, Developer ID signing,
-notarization, DMG — is documented step by step in [docs/RELEASING.md](docs/RELEASING.md).
+Setup then downloads the models and asks for **Accessibility** and **Screen
+Recording**, plus **Microphone** for voice.
+
+The app is signed ad hoc, so after a rebuild macOS stops honoring those
+permissions even though the switches still look on. Run
+`tccutil reset All local.skyfall.sonoma` and grant them again. Running
+`scripts/setup_local_codesign.sh` before building should prevent this; it adds a
+self-signed certificate to your login keychain, and has not been tried with this
+port.
+
+Skyfall's own panels are left out of screen recordings. To record them, quit the
+app and run `open build/Skyfall.app --args --allow-capture`.
+
+For development, use `scripts/swiftw.sh` in place of `swift`:
+
+```sh
+scripts/swiftw.sh build --product skyfall   # -> swift/.build/debug/skyfall
+scripts/swiftw.sh test --no-parallel        # real-model tests skip
+```
 
 The CLI:
 
@@ -314,25 +314,18 @@ a last step that changed nothing is not reported as done.
 The model starts only when the instant layer misses, serves a whole batch of
 tasks while warm, and shuts its engine down when the run ends.
 
-## Model backend (in-process LiteRT-LM)
+## Model backend (in-process llama.cpp)
 
 No Python, no HTTP, no subprocess on the hot path:
 
-- **`SkyfallLiteRT`** dlopens `liblitert-lm.dylib` at runtime
-  (`--litert-lib` / `SKYFALL_LITERT_LIB` override) and declares the
-  `litert_lm_*` symbols Skyfall uses. The Apple Core AI dispatch library
-  (`libLiteRtDispatch_AppleCoreAI.dylib`, needed for the NPU) is located the
-  same way: `--dispatch-dir`, `SKYFALL_DISPATCH_LIB_DIR`, else the copy
-  `scripts/fetch_runtime.sh` installed.
+- **`SkyfallLlama`** wraps llama.cpp and its multimodal library, linked
+  statically and run on the GPU through Metal.
 - **`SkyfallCore`'s `FfiModel`** owns the engine on a dedicated inference
-  thread (the handles are not `Send`), addressed through request/response
-  channels. Ids A–Z then a–z without `n`, `none` as the null target; a base
-  session cached by the element-list hash, then clone → prefill the task
-  suffix → score every candidate in one call → softmax. `--shortlist N`
-  scores only the N elements whose labels share the most words with the task.
-- **Engine cache.** The runtime is pointed at a stable `litert-cache/` next to
-  the model file; without it every process paid the full ~25 s compile. The
-  folder is removed again on a clean engine close, including Ctrl-C.
+  thread, addressed through request/response channels. Ids A–Z then a–z
+  without `n`, `none` as the null target; a base session cached by the
+  element-list hash, then clone → prefill the task suffix → score every
+  candidate in one call → softmax. `--shortlist N` scores only the N elements
+  whose labels share the most words with the task.
 
 ## Voice
 
@@ -372,16 +365,16 @@ out of the signal when the system's default microphone is in use. "Speak replies
 turns this on too, and what still sounds like the reply is ignored. You can talk over
 it.
 
-Apple SpeechAnalyzer can replace Parakeet and Silero VAD without another model
-download. It gets the names of your apps and of what is on the screen
-as hints: while it listens for a request, Skyfall reads the front window when you
-switch to it, on this Mac only. It gets a fresh analyzer for each
-phrase, because a used one loses words. The code is in
+Qwen3-ASR can replace Parakeet for more languages; it is a separate download.
+The code is in
 [`SkyfallVoice`](swift/Sources/SkyfallVoice) and
 [`SkyfallSession`](swift/Sources/SkyfallSession);
 `scripts/make_voice_diagram.py` draws the timeline.
 
 ### Voice benchmarks
+
+> These are the original's measurements. They were not repeated for this port,
+> and Apple SpeechAnalyzer is not available in it.
 
 `bench/voice/` measures the speech path: 30 spoken commands (the everyday
 requests, the 17-task eval set and three barge-in stop words) × 3 macOS voices
@@ -479,6 +472,10 @@ count for an agent's step.
 
 ## Benchmarks
 
+> The charts and figures in this section are the original's, recorded with its
+> runtime and fine-tuned model. This port's are in
+> [PORTING.md](PORTING.md#measured-here).
+
 <p align="center">
   <img src="docs/images/speed-comparison.png" alt="Bar chart of median time to first action, Skyfall versus a leading open-source cloud agent: searching under 1 vs 1,194 ms, clicking 1,154 vs 1,660 ms, opening the find bar under 1 vs 1,170 ms, scrolling under 1 vs 6 ms. Below: first search after launch 122 ms; a full written answer 2.0 s, while the cloud agent shows its first text after 1.2 s; the right first action in 10 of 11 everyday requests, the other cannot be judged in preview" width="900">
 </p>
@@ -558,7 +555,8 @@ swift/
   Sources/
     SkyfallCore/       AX walk + observer cache, cascade, grammar, router,
                        safety, vision cache, model backend
-    SkyfallLiteRT/     dlopen bindings to liblitert-lm.dylib
+    SkyfallLlama/      the llama.cpp engine
+    CLlama/            C headers for llama.cpp
     CSherpaOnnx/       C headers for the sherpa-onnx dylibs
     SkyfallVoice/      VAD, voice engine, voice fixtures + manifest
     SherpaLayoutProbe/ C-vs-Swift struct layout checks
@@ -580,20 +578,21 @@ assets/          app icon source + .icns
 
 ## Tests
 
-`swift test` runs the core, session, voice and onboarding suites (download
-manager against a local test server, onboarding state machine, cascade and
-grammar, live-control with an injected poster and event tap). Two tests
-(`RealModelTests`: element decision and vision grounding) load the real
-model and skip unless `SKYFALL_REAL_MODEL=1`. Tests that post real CGEvents
+`scripts/swiftw.sh test --no-parallel` runs the core and session suites; the
+voice and onboarding suites use XCTest and also need Xcode. `RealModelTests`
+load the real model and skip unless `SKYFALL_REAL_MODEL=1`. Tests that post
+real CGEvents
 run only when `SKYFALL_LIVE_TESTS=1` and target `SkyfallFixtureApp`.
 
 ## Scripts
 
 | Script | Purpose |
 |---|---|
-| `build_app.sh` | `swift build -c release` + assemble and locally sign `build/Skyfall.app` |
+| `build_app.sh` | release build + assemble and locally sign `build/Skyfall.app` |
+| `build_llama.sh` | build the pinned llama.cpp as static libraries |
+| `swiftw.sh` | `swift`, with workarounds for the Command Line Tools |
 | `setup_local_codesign.sh` | create the self-signed "Skyfall Local Development" identity so privacy grants survive rebuilds |
-| `fetch_runtime.sh` | pinned runtime dylibs → `build/runtime/` + `runtime.lock` |
+| `fetch_runtime.sh` | pinned speech dylibs → `build/runtime/` + `runtime.lock` |
 | `sign_app.sh` / `make_dmg.sh` / `notarize.sh` / `make_icon.sh` | the release chain (docs/RELEASING.md) |
 | `eval_cascade.sh` | the 17-task evaluation, one warm batch |
 | `bench_compare.py` | renders `bench/results/RESULTS.md` |
@@ -624,5 +623,6 @@ need a hardware click or key press. Every performed action is logged locally und
 
 ## Support Skyfall
 
-Skyfall is free and open source. If it is useful to you, you can support its
-development through [GitHub Sponsors](https://github.com/sponsors/PycKamil).
+The original Skyfall is free and open source, by Kamil Pyć. If it is useful to
+you, you can support its development through
+[GitHub Sponsors](https://github.com/sponsors/PycKamil).
